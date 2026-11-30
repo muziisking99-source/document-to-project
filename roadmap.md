@@ -1,0 +1,4 @@
+- [ ] Build Depot’s glass-style shell, responsive navigation, warehouse selector, and route placeholders.
+- [ ] Build the Admin overview, user, and school screens with example records and deferred-action notes.
+- [ ] Enable the managed backend and implement the requested schema, role/site safeguards, auth entry, and seed data after confirming profile storage.
+- [ ] Verify routes, metadata, responsive behavior, tests, and current preview health.
