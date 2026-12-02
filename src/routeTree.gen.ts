@@ -19,6 +19,7 @@ import { Route as AppPickingRouteImport } from './routes/_app/picking'
 import { Route as AppPurchasesRouteImport } from './routes/_app/purchases'
 import { Route as AppReceivingRouteImport } from './routes/_app/receiving'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppRoutesRouteImport } from './routes/_app/routes'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
 import { Route as AppAccountingAuditRouteImport } from './routes/_app/accounting/audit'
 import { Route as AppAccountingBankReconRouteImport } from './routes/_app/accounting/bank-recon'
@@ -84,6 +85,11 @@ const AppReceivingRoute = AppReceivingRouteImport.update({
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRoutesRoute = AppRoutesRouteImport.update({
+  id: '/routes',
+  path: '/routes',
   getParentRoute: () => AppRoute,
 } as any)
 const AppStockRoute = AppStockRouteImport.update({
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/purchases': typeof AppPurchasesRoute
   '/receiving': typeof AppReceivingRoute
   '/reports': typeof AppReportsRoute
+  '/routes': typeof AppRoutesRoute
   '/stock': typeof AppStockRoute
   '/accounting/audit': typeof AppAccountingAuditRoute
   '/accounting/bank-recon': typeof AppAccountingBankReconRoute
@@ -210,6 +217,7 @@ export interface FileRoutesByTo {
   '/purchases': typeof AppPurchasesRoute
   '/receiving': typeof AppReceivingRoute
   '/reports': typeof AppReportsRoute
+  '/routes': typeof AppRoutesRoute
   '/stock': typeof AppStockRoute
   '/accounting/audit': typeof AppAccountingAuditRoute
   '/accounting/bank-recon': typeof AppAccountingBankReconRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/_app/purchases': typeof AppPurchasesRoute
   '/_app/receiving': typeof AppReceivingRoute
   '/_app/reports': typeof AppReportsRoute
+  '/_app/routes': typeof AppRoutesRoute
   '/_app/stock': typeof AppStockRoute
   '/_app/accounting/audit': typeof AppAccountingAuditRoute
   '/_app/accounting/bank-recon': typeof AppAccountingBankReconRoute
@@ -270,6 +279,7 @@ export interface FileRouteTypes {
     | '/purchases'
     | '/receiving'
     | '/reports'
+    | '/routes'
     | '/stock'
     | '/accounting/audit'
     | '/accounting/bank-recon'
@@ -298,6 +308,7 @@ export interface FileRouteTypes {
     | '/purchases'
     | '/receiving'
     | '/reports'
+    | '/routes'
     | '/stock'
     | '/accounting/audit'
     | '/accounting/bank-recon'
@@ -327,6 +338,7 @@ export interface FileRouteTypes {
     | '/_app/purchases'
     | '/_app/receiving'
     | '/_app/reports'
+    | '/_app/routes'
     | '/_app/stock'
     | '/_app/accounting/audit'
     | '/_app/accounting/bank-recon'
@@ -422,6 +434,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/routes': {
+      id: '/_app/routes'
+      path: '/routes'
+      fullPath: '/routes'
+      preLoaderRoute: typeof AppRoutesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/stock': {
@@ -554,6 +573,7 @@ interface AppRouteChildren {
   AppPurchasesRoute: typeof AppPurchasesRoute
   AppReceivingRoute: typeof AppReceivingRoute
   AppReportsRoute: typeof AppReportsRoute
+  AppRoutesRoute: typeof AppRoutesRoute
   AppStockRoute: typeof AppStockRoute
   AppAccountingAuditRoute: typeof AppAccountingAuditRoute
   AppAccountingBankReconRoute: typeof AppAccountingBankReconRoute
@@ -581,6 +601,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPurchasesRoute: AppPurchasesRoute,
   AppReceivingRoute: AppReceivingRoute,
   AppReportsRoute: AppReportsRoute,
+  AppRoutesRoute: AppRoutesRoute,
   AppStockRoute: AppStockRoute,
   AppAccountingAuditRoute: AppAccountingAuditRoute,
   AppAccountingBankReconRoute: AppAccountingBankReconRoute,
@@ -610,13 +631,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

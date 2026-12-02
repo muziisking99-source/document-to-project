@@ -8,7 +8,7 @@ export function canViewRecordSite(params: {
   recordSite: SiteCode | null;
 }) {
   if (params.role === "owner" || params.role === "finance") return true;
-  if (!params.recordSite) return params.role === "owner" || params.role === "finance";
+  if (!params.recordSite) return false;
   return params.actorSite === params.recordSite;
 }
 

@@ -9,6 +9,7 @@ const PAGE_META: Record<string, { title: string; description: string }> = {
   "/expenses": { title: "Expenses", description: "Review warehouse expenses and supporting records." },
   "/bank-recon": { title: "Bank reconciliation", description: "Review bank transactions for Depot accounting." },
   "/reports": { title: "Reports", description: "Review operations and school delivery reporting." },
+  "/routes": { title: "Delivery routes", description: "Plan drop order by area and print driver route sheets." },
   "/accounting/suppliers": { title: "Accounting suppliers", description: "Review supplier details and bank approvals across both sites." },
   "/accounting/invoices": { title: "Supplier invoices", description: "Review supplier invoices for Depot accounting." },
   "/accounting/payments": { title: "Payments", description: "Review payments requiring Owner and Finance approval." },

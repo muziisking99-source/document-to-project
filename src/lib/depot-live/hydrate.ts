@@ -38,7 +38,7 @@ export async function hydrateDepotFromLive(session: DepotSession) {
           letterheadAddress: s.letterhead_address ?? "",
         })),
       );
-      loaded.sites = sites.length;
+      loaded["sites"] = sites.length;
     }
 
     const siteById = new Map<string, SiteCode>();
@@ -70,7 +70,7 @@ export async function hydrateDepotFromLive(session: DepotSession) {
         })
         .filter(Boolean);
       warehouseStore.hydrateSchools(mapped as DemoSchool[]);
-      loaded.schools = mapped.length;
+      loaded["schools"] = mapped.length;
     }
 
     const { data: products } = await db().from("products").select("*");
@@ -102,13 +102,13 @@ export async function hydrateDepotFromLive(session: DepotSession) {
           };
         }),
       );
-      loaded.products = products.length;
+      loaded["products"] = products.length;
     }
 
     const { data: barcodes } = await db().from("product_barcodes").select("barcode, product_id");
     if (barcodes?.length) {
       warehouseStore.hydrateBarcodes(barcodes.map((b: any) => [b.barcode as string, b.product_id as string]));
-      loaded.barcodes = barcodes.length;
+      loaded["barcodes"] = barcodes.length;
     }
 
     const { data: unmapped } = await db()
@@ -125,7 +125,7 @@ export async function hydrateDepotFromLive(session: DepotSession) {
           receipt: u.grn_id ?? "GRN",
         })),
       );
-      loaded.unmapped = unmapped.length;
+      loaded["unmapped"] = unmapped.length;
     }
 
     const { data: suppliers } = await db().from("suppliers").select("*");
@@ -161,7 +161,7 @@ export async function hydrateDepotFromLive(session: DepotSession) {
           };
         }),
       );
-      loaded.suppliers = suppliers.length;
+      loaded["suppliers"] = suppliers.length;
     }
 
     const { data: periods } = await db().from("accounting_periods").select("*");
@@ -174,7 +174,7 @@ export async function hydrateDepotFromLive(session: DepotSession) {
           lockReason: p.lock_reason,
         })),
       );
-      loaded.periods = periods.length;
+      loaded["periods"] = periods.length;
     }
 
     const { data: company } = await db().from("company_settings").select("*").limit(1).maybeSingle();
@@ -192,7 +192,7 @@ export async function hydrateDepotFromLive(session: DepotSession) {
         vatNumber: company.vat_number ?? adminStore.branding.vatNumber,
         logoPath: company.logo_path,
       });
-      loaded.company = 1;
+      loaded["company"] = 1;
     }
 
     const { data: profiles } = await db()
@@ -213,7 +213,7 @@ export async function hydrateDepotFromLive(session: DepotSession) {
           twoFactorReserved: false,
         })),
       );
-      loaded.profiles = profiles.length;
+      loaded["profiles"] = profiles.length;
     }
   } catch (error) {
     console.warn("[depot-live] hydrate failed; keeping demo seed data", error);

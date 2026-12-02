@@ -6,6 +6,7 @@ import { useDepotShell } from "@/components/depot/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAdminStore } from "@/hooks/use-admin-store";
+import { useOpsStore } from "@/hooks/use-ops-store";
 import { useDepotAuth } from "@/lib/depot-auth-context";
 import { adminActorFromSession } from "@/lib/depot-admin/store";
 import type { SiteCode } from "@/lib/depot-demo-data";
@@ -14,11 +15,14 @@ export function AdminNotificationsPage() {
   const session = useDepotAuth();
   const { role } = useDepotShell();
   const store = useAdminStore();
+  const ops = useOpsStore();
   const actor = adminActorFromSession(session);
   const isOwner = role === "owner";
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [site, setSite] = useState<SiteCode | "ALL">(session.profile.siteCode ?? "EL");
+  const [sendSite, setSendSite] = useState<SiteCode | "ALL">("EL");
+  const [alertType, setAlertType] = useState("low_stock");
 
   return (
     <div className="depot-page-in space-y-4">
@@ -26,9 +30,72 @@ export function AdminNotificationsPage() {
         <h1 className="text-lg font-semibold">Admin · Notifications</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
-          Templates and defaults only — WhatsApp/email sending comes in Phase 5. Announcements are in-app for now.
+          Templates, defaults, announcements, and site-scoped WhatsApp/email send (demo outbox — no third-party keys).
         </p>
       </section>
+
+      {isOwner && (
+        <section className="glass-panel space-y-3 rounded-2xl p-4">
+          <h2 className="text-sm font-semibold">Send alert (WhatsApp / email)</h2>
+          <select
+            className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={alertType}
+            onChange={(e) => setAlertType(e.target.value)}
+          >
+            <option value="low_stock">Low stock</option>
+            <option value="near_expiry">Near expiry</option>
+            <option value="approval_waiting">Approval waiting</option>
+            <option value="bank_detail_approval">Bank detail approval</option>
+          </select>
+          <select
+            className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={sendSite}
+            onChange={(e) => setSendSite(e.target.value as SiteCode | "ALL")}
+          >
+            <option value="EL">East London only</option>
+            <option value="PE">Port Elizabeth only</option>
+            <option value="ALL">All staff</option>
+          </select>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={() => {
+                const msgs = ops.sendAlert({
+                  alertType,
+                  site: sendSite,
+                  channel: "whatsapp",
+                  vars: { product: "Maize meal", days: "30", record: alertType },
+                });
+                toast.success(`WhatsApp queued to ${msgs.length} recipients on ${sendSite}`);
+              }}
+            >
+              Send WhatsApp
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const msgs = ops.sendAlert({
+                  alertType,
+                  site: sendSite,
+                  channel: "email",
+                  vars: { product: "Maize meal", days: "30", record: alertType, supplier: "Eastern Cape Foods" },
+                });
+                toast.success(`Email queued to ${msgs.length} recipients on ${sendSite}`);
+              }}
+            >
+              Send email
+            </Button>
+          </div>
+          <ul className="max-h-40 space-y-1 overflow-auto text-sm">
+            {ops.outbound.slice(0, 8).map((m) => (
+              <li key={m.id} className="rounded border border-border px-2 py-1">
+                {m.channel} → {m.to} · {m.site} · {m.status}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {isOwner && (
         <>

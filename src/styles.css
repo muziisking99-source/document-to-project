@@ -348,6 +348,69 @@ textarea {
   backdrop-filter: none;
 }
 
+/* Dark glass variant (§19) — keeps glass rules, no redesign */
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.22 0.012 255);
+  --foreground: oklch(0.94 0.01 260);
+  --card: oklch(0.28 0.012 255 / 0.55);
+  --card-foreground: oklch(0.94 0.01 260);
+  --popover: oklch(0.26 0.012 255);
+  --popover-foreground: oklch(0.94 0.01 260);
+  --primary: oklch(0.72 0.09 156);
+  --primary-foreground: oklch(0.18 0.02 156);
+  --secondary: oklch(0.32 0.012 255);
+  --secondary-foreground: oklch(0.94 0.01 260);
+  --muted: oklch(0.32 0.012 255);
+  --muted-foreground: oklch(0.72 0.02 255);
+  --accent: oklch(0.34 0.015 260);
+  --accent-foreground: oklch(0.94 0.01 260);
+  --destructive: oklch(0.62 0.18 29);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.42 0.015 260 / 0.55);
+  --input: oklch(0.34 0.012 255 / 0.7);
+  --ring: oklch(0.72 0.09 156 / 0.5);
+  --depot-positive: oklch(0.72 0.09 156);
+  --depot-positive-soft: oklch(0.35 0.05 156);
+  --depot-warning: oklch(0.78 0.1 75);
+  --depot-warning-soft: oklch(0.38 0.05 75);
+  --depot-info: oklch(0.72 0.08 250);
+  --depot-info-soft: oklch(0.35 0.05 250);
+  --depot-disabled: oklch(0.65 0.02 255);
+  --depot-disabled-soft: oklch(0.32 0.01 255);
+  --depot-bg-1: oklch(0.2 0.015 255);
+  --depot-bg-2: oklch(0.24 0.012 260);
+  --depot-bg-3: oklch(0.22 0.014 250);
+  --depot-bg-4: oklch(0.26 0.02 280);
+  --depot-bg-5: oklch(0.23 0.012 255);
+  --depot-blob-periwinkle: oklch(0.45 0.06 288 / 0.35);
+  --depot-blob-blue: oklch(0.4 0.05 249 / 0.28);
+  --depot-blob-blue-soft: oklch(0.42 0.04 270 / 0.3);
+  --depot-blob-sky: oklch(0.45 0.04 247 / 0.28);
+  --depot-blob-lavender: oklch(0.42 0.06 293 / 0.25);
+  --depot-blob-teal: oklch(0.42 0.05 185 / 0.2);
+  --depot-glass-fill: oklch(0.32 0.012 255 / 0.42);
+  --depot-glass-strong: oklch(0.28 0.012 255 / 0.72);
+  --depot-glass-border: oklch(1 0 0 / 0.12);
+  --depot-glass-highlight: oklch(1 0 0 / 0.14);
+  --depot-glass-shadow: oklch(0.05 0.01 255 / 0.45);
+  --depot-mesh: oklch(1 0 0 / 0.06);
+}
+
+.dark body {
+  background: linear-gradient(128deg, var(--depot-bg-1) 0%, var(--depot-bg-2) 28%, var(--depot-bg-3) 52%, var(--depot-bg-4) 74%, var(--depot-bg-5) 100%);
+}
+
+.dark .glass-panel {
+  background: linear-gradient(135deg, var(--depot-glass-fill), oklch(0.3 0.012 255 / 0.38));
+  -webkit-backdrop-filter: blur(30px) saturate(140%);
+  backdrop-filter: blur(30px) saturate(140%);
+}
+
+.dark .glass-table {
+  background: var(--depot-glass-strong);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -7,15 +7,19 @@ import { StatusPill } from "@/components/depot/status-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAccountingStore } from "@/hooks/use-accounting-store";
+import { useOpsStore } from "@/hooks/use-ops-store";
 import { useDepotAuth } from "@/lib/depot-auth-context";
 import { accountingActorFromSession } from "@/lib/depot-accounting/store";
+import { opsActorFromSession } from "@/lib/depot-ops/store";
 import type { SiteCode } from "@/lib/depot-demo-data";
 
 export function PurchasesPage() {
   const session = useDepotAuth();
   const { siteScope } = useDepotShell();
   const store = useAccountingStore();
+  const ops = useOpsStore();
   const actor = accountingActorFromSession(session);
+  const opsActor = opsActorFromSession(session);
   const site: SiteCode = siteScope === "ALL" ? (session.profile.siteCode ?? "EL") : siteScope;
   const [qty, setQty] = useState(40);
   const [cost, setCost] = useState(42);
@@ -58,7 +62,25 @@ export function PurchasesPage() {
           >
             Create PO
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="self-end"
+            onClick={() => {
+              try {
+                const { po, lines } = ops.suggestReorderDraft(opsActor, site);
+                toast.success(`Draft reorder ${po.number} · ${lines.length} lines · still needs approval`);
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : "Suggest failed");
+              }
+            }}
+          >
+            Suggest reorder draft
+          </Button>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Reorder suggestions create a pending PO from stock vs demand — they never auto-approve.
+        </p>
       </section>
 
       <section className="glass-table rounded-2xl overflow-hidden">

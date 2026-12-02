@@ -16,13 +16,16 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  Map,
   Menu,
+  Moon,
   PackageOpen,
   ReceiptText,
   Search,
   Settings2,
   ShieldCheck,
   ShoppingCart,
+  Sun,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -41,6 +44,9 @@ import { ROLE_LABELS, SITE_NAMES, type DepotRole, type SiteCode, type SiteScope 
 import { supabase } from "@/integrations/supabase/client";
 import { clearDemoSession } from "@/lib/depot-warehouse/session";
 import { useCommsStore } from "@/hooks/use-comms-store";
+import { useWarehouseStore } from "@/hooks/use-warehouse-store";
+import { useAccountingStore } from "@/hooks/use-accounting-store";
+import { useAdminStore } from "@/hooks/use-admin-store";
 import { useDepotAuth } from "@/lib/depot-auth-context";
 import { commsActorFromSession } from "@/lib/depot-comms/store";
 
@@ -79,6 +85,7 @@ const OPERATIONS_LINKS = [
   { label: "Purchases & Suppliers", path: "/purchases", icon: ShoppingCart },
   { label: "Expenses", path: "/expenses", icon: ReceiptText },
   { label: "Bank Recon", path: "/bank-recon", icon: CircleDollarSign },
+  { label: "Routes", path: "/routes", icon: Map },
   { label: "Reports", path: "/reports", icon: FileBarChart },
 ] as const;
 
@@ -99,6 +106,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/purchases": "Purchases & Suppliers",
   "/expenses": "Expenses",
   "/bank-recon": "Bank Recon",
+  "/routes": "Delivery routes",
   "/reports": "Reports",
   "/accounting/suppliers": "Accounting · Suppliers",
   "/accounting/invoices": "Accounting · Invoices",
@@ -154,6 +162,9 @@ export function AppShell({
   const queryClient = useQueryClient();
   const session = useDepotAuth();
   const comms = useCommsStore();
+  const warehouse = useWarehouseStore();
+  const accounting = useAccountingStore();
+  const admin = useAdminStore();
   const commsActor = commsActorFromSession(session);
   const unread = comms.unreadCount(profile.id);
   const myInbox = comms.inboxFor(profile.id).slice(0, 8);
@@ -163,6 +174,15 @@ export function AppShell({
   const [commandOpen, setCommandOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return document.documentElement.classList.contains("dark") || window.localStorage.getItem("depot.theme") === "dark";
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", darkMode);
+    window.localStorage.setItem("depot.theme", darkMode ? "dark" : "light");
+  }, [darkMode]);
   const siteScopes = availableSiteScopes(role, profile.siteCode);
   const switchLocked = isWarehouseSwitchLocked(role);
   const path = location.pathname;
@@ -200,9 +220,22 @@ export function AppShell({
     await navigate({ to: "/login", replace: true });
   }
 
+  const q = searchTerm.trim().toLowerCase();
   const searchItems = [...visibleOperations, ...visibleAccounting].filter((item) =>
-    item.label.toLowerCase().includes(searchTerm.toLowerCase()),
+    !q || item.label.toLowerCase().includes(q),
   );
+  const schoolHits = warehouse.schools
+    .filter((s) => !q || s.name.toLowerCase().includes(q) || s.emis.includes(q))
+    .slice(0, 6);
+  const productHits = warehouse.products
+    .filter((p) => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+    .slice(0, 6);
+  const poHits = accounting.purchaseOrders
+    .filter((p) => !q || p.number.toLowerCase().includes(q))
+    .slice(0, 6);
+  const userHits = admin.users
+    .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+    .slice(0, 6);
 
   return (
     <DepotShellContext.Provider value={contextValue}>
@@ -353,6 +386,15 @@ export function AppShell({
                   />
                 </div>
                 <span className="hidden whitespace-nowrap px-2 text-sm font-medium text-muted-foreground xl:block">{displayDate()}</span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                  title={darkMode ? "Light mode" : "Dark mode"}
+                  onClick={() => setDarkMode((v) => !v)}
+                >
+                  {darkMode ? <Sun /> : <Moon />}
+                </Button>
                 <div className="relative">
                   <Button
                     variant="ghost"
@@ -463,8 +505,8 @@ export function AppShell({
             >
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <h2 id="depot-command-title" className="font-bold">Quick search</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">TODO(cursor): wire global search for users, schools and purchase orders.</p>
+                  <h2 id="depot-command-title" className="font-bold">Command bar</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Jump to pages, schools, products, POs or users · Ctrl+K</p>
                 </div>
                 <Button variant="ghost" size="icon" aria-label="Close search" onClick={() => setCommandOpen(false)}><X /></Button>
               </div>
@@ -472,26 +514,91 @@ export function AppShell({
                 autoFocus
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search sections"
-                aria-label="Search sections"
+                placeholder="Search schools, products, POs, users, pages"
+                aria-label="Global search"
                 className="mt-4 bg-background/70"
               />
-              <div className="mt-3 max-h-[50vh] overflow-y-auto">
-                {searchItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setCommandOpen(false)}
-                      className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold hover:bg-accent"
-                    >
-                      <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-                {searchItems.length === 0 && <p className="px-3 py-5 text-sm text-muted-foreground">No matching sections.</p>}
+              <div className="mt-3 max-h-[50vh] space-y-3 overflow-y-auto">
+                <div>
+                  <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Pages</p>
+                  {searchItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        onClick={() => setCommandOpen(false)}
+                        className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold hover:bg-accent"
+                      >
+                        <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+                {schoolHits.length > 0 && (
+                  <div>
+                    <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Schools</p>
+                    {schoolHits.map((s) => (
+                      <Link
+                        key={s.id}
+                        to="/admin/schools"
+                        onClick={() => setCommandOpen(false)}
+                        className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                      >
+                        {s.name} · {s.site}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {productHits.length > 0 && (
+                  <div>
+                    <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Products</p>
+                    {productHits.map((p) => (
+                      <Link
+                        key={p.id}
+                        to="/admin/products"
+                        onClick={() => setCommandOpen(false)}
+                        className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                      >
+                        {p.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {poHits.length > 0 && (
+                  <div>
+                    <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Purchase orders</p>
+                    {poHits.map((p) => (
+                      <Link
+                        key={p.id}
+                        to="/purchases"
+                        onClick={() => setCommandOpen(false)}
+                        className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                      >
+                        {p.number} · {p.site} · {p.status}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {userHits.length > 0 && role !== "finance" && (
+                  <div>
+                    <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Users</p>
+                    {userHits.map((u) => (
+                      <Link
+                        key={u.id}
+                        to="/admin/users"
+                        onClick={() => setCommandOpen(false)}
+                        className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                      >
+                        {u.name} · {u.role}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {searchItems.length === 0 && schoolHits.length === 0 && productHits.length === 0 && poHits.length === 0 && (
+                  <p className="px-3 py-5 text-sm text-muted-foreground">No matches.</p>
+                )}
               </div>
             </section>
           </div>
