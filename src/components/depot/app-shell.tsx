@@ -1,0 +1,429 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  Archive,
+  ArrowDownToLine,
+  Bell,
+  BookOpenCheck,
+  Boxes,
+  Building2,
+  ChevronDown,
+  CircleDollarSign,
+  ClipboardList,
+  CreditCard,
+  FileBarChart,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PackageOpen,
+  ReceiptText,
+  Search,
+  Settings2,
+  ShieldCheck,
+  ShoppingCart,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { canAccessDepotPath, availableSiteScopes, isWarehouseSwitchLocked } from "@/lib/depot-access";
+import { ROLE_LABELS, SITE_NAMES, type DepotRole, type SiteCode, type SiteScope } from "@/lib/depot-demo-data";
+import { supabase } from "@/integrations/supabase/client";
+
+export interface AuthenticatedProfile {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  site_id: string | null;
+  status: string;
+  two_factor_reserved: boolean;
+  siteCode: SiteCode | null;
+}
+
+interface DepotShellValue {
+  profile: AuthenticatedProfile;
+  role: DepotRole;
+  siteScope: SiteScope;
+  setSiteScope: (scope: SiteScope) => void;
+  searchTerm: string;
+}
+
+const DepotShellContext = createContext<DepotShellValue | null>(null);
+
+export function useDepotShell() {
+  const context = useContext(DepotShellContext);
+  if (!context) throw new Error("Depot page content must be rendered inside the app shell.");
+  return context;
+}
+
+const OPERATIONS_LINKS = [
+  { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+  { label: "Receiving", path: "/receiving", icon: ArrowDownToLine },
+  { label: "Dispatch / Picking", path: "/picking", icon: PackageOpen },
+  { label: "Stock", path: "/stock", icon: Boxes },
+  { label: "Purchases & Suppliers", path: "/purchases", icon: ShoppingCart },
+  { label: "Expenses", path: "/expenses", icon: ReceiptText },
+  { label: "Bank Recon", path: "/bank-recon", icon: CircleDollarSign },
+  { label: "Reports", path: "/reports", icon: FileBarChart },
+] as const;
+
+const ACCOUNTING_LINKS = [
+  { label: "Accounting · Suppliers", path: "/accounting/suppliers", icon: Building2 },
+  { label: "Accounting · Invoices", path: "/accounting/invoices", icon: FileText },
+  { label: "Accounting · Payments", path: "/accounting/payments", icon: CreditCard },
+  { label: "Accounting · Setup", path: "/accounting/setup", icon: Settings2 },
+  { label: "Accounting · Audit", path: "/accounting/audit", icon: ShieldCheck },
+] as const;
+
+const PAGE_TITLES: Record<string, string> = {
+  "/dashboard": "Dashboard",
+  "/receiving": "Receiving",
+  "/picking": "Dispatch / Picking",
+  "/stock": "Stock",
+  "/purchases": "Purchases & Suppliers",
+  "/expenses": "Expenses",
+  "/bank-recon": "Bank Recon",
+  "/reports": "Reports",
+  "/accounting/suppliers": "Accounting · Suppliers",
+  "/accounting/invoices": "Accounting · Invoices",
+  "/accounting/payments": "Accounting · Payments",
+  "/accounting/setup": "Accounting · Setup",
+  "/accounting/audit": "Accounting · Audit",
+  "/admin": "Admin · Overview",
+  "/admin/users": "Admin · Users",
+  "/admin/sites": "Admin · Sites",
+  "/admin/schools": "Admin · Schools",
+  "/admin/products": "Admin · Products",
+  "/admin/suppliers": "Admin · Suppliers",
+  "/admin/accounting": "Admin · Accounting",
+  "/admin/notifications": "Admin · Notifications",
+  "/admin/branding": "Admin · Branding",
+  "/admin/audit": "Admin · Audit",
+};
+
+function displayDate() {
+  return new Intl.DateTimeFormat("en-ZA", {
+    timeZone: "Africa/Johannesburg",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(new Date());
+}
+
+function initials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function isActivePath(currentPath: string, linkPath: string) {
+  return currentPath === linkPath || currentPath.startsWith(`${linkPath}/`);
+}
+
+export function AppShell({
+  children,
+  profile,
+  role,
+}: {
+  children: ReactNode;
+  profile: AuthenticatedProfile;
+  role: DepotRole;
+}) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [siteScope, setSiteScope] = useState<SiteScope>(() => availableSiteScopes(role, profile.siteCode)[0] ?? "ALL");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const siteScopes = availableSiteScopes(role, profile.siteCode);
+  const switchLocked = isWarehouseSwitchLocked(role);
+  const path = location.pathname;
+  const pageTitle = PAGE_TITLES[path] ?? "Depot";
+
+  const visibleOperations = role === "finance" ? [] : OPERATIONS_LINKS;
+  const visibleAccounting = role === "owner" || role === "finance" ? ACCOUNTING_LINKS : [];
+  const visibleAdmin = role === "owner" || role === "site_admin";
+  const contextValue = useMemo(
+    () => ({ profile, role, siteScope, setSiteScope, searchTerm }),
+    [profile, role, siteScope, searchTerm],
+  );
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [path]);
+
+  async function signOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    const { error } = await supabase.auth.signOut();
+    if (error) toast.error("You could not be signed out. Please try again.");
+    await navigate({ to: "/login", replace: true });
+  }
+
+  const searchItems = [...visibleOperations, ...visibleAccounting].filter((item) =>
+    item.label.toLowerCase().includes(searchTerm.toLowerCase()),
+  );
+
+  return (
+    <DepotShellContext.Provider value={contextValue}>
+      <div className="relative min-h-screen">
+        <div className="depot-backdrop" aria-hidden="true" />
+        {mobileNavOpen && (
+          <button
+            type="button"
+            className="depot-drawer-overlay lg:hidden"
+            aria-label="Close navigation"
+            onClick={() => setMobileNavOpen(false)}
+          />
+        )}
+        <div className="flex min-h-screen gap-4 p-4 max-lg:p-2">
+          <aside
+            className={`depot-sidebar glass-panel flex shrink-0 flex-col rounded-2xl p-4 ${mobileNavOpen ? "is-open" : ""} lg:sticky lg:top-4 lg:h-[calc(100dvh-32px)]`}
+            aria-label="Main navigation"
+          >
+            <div className="flex items-center justify-between gap-2 px-2 pb-6 pt-1">
+              <Link to="/dashboard" className="flex min-w-0 items-center gap-3" aria-label="Depot dashboard">
+                <img src="/depot-icon.svg" alt="" className="h-10 w-10 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-xl font-bold leading-5">Depot</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">Stock control</span>
+                </span>
+              </Link>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden"
+                aria-label="Close navigation"
+                onClick={() => setMobileNavOpen(false)}
+              >
+                <X />
+              </Button>
+            </div>
+
+            <nav className="depot-soft-scrollbar flex-1 space-y-1 overflow-y-auto" aria-label="Depot sections">
+              {visibleOperations.map((item) => {
+                const Icon = item.icon;
+                const active = isActivePath(path, item.path);
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    aria-current={active ? "page" : undefined}
+                    className={`depot-nav-link flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"}`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+
+              {visibleAccounting.length > 0 && (
+                <div className={`${visibleOperations.length ? "mt-5 border-t pt-4" : ""} space-y-1 border-border/60`}>
+                  <p className="px-3 pb-2 text-[11px] font-bold uppercase text-muted-foreground">Accounting</p>
+                  {visibleAccounting.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActivePath(path, item.path);
+                    return (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        aria-current={active ? "page" : undefined}
+                        className={`depot-nav-link flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"}`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 truncate">{item.label.replace("Accounting · ", "")}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+
+              {visibleAdmin && (
+                <div className="mt-5 border-t border-border/60 pt-4">
+                  <p className="px-3 pb-2 text-[11px] font-bold uppercase text-muted-foreground">Administration</p>
+                  <Link
+                    to="/admin"
+                    aria-current={path.startsWith("/admin") ? "page" : undefined}
+                    className={`depot-nav-link flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${path.startsWith("/admin") ? "is-active" : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"}`}
+                  >
+                    <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Admin</span>
+                  </Link>
+                </div>
+              )}
+            </nav>
+
+            <div className="mt-4 border-t border-border/60 pt-4">
+              <div className="flex min-w-0 items-center gap-3 px-2">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                  {initials(profile.full_name)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{profile.full_name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{ROLE_LABELS[role]}</span>
+                </span>
+                <Button variant="ghost" size="icon" aria-label="Sign out" title="Sign out" onClick={signOut}>
+                  <LogOut />
+                </Button>
+              </div>
+            </div>
+          </aside>
+
+          <div className="depot-main flex min-h-[calc(100dvh-32px)] flex-col gap-4 max-lg:min-h-[calc(100dvh-16px)]">
+            <header className="glass-panel flex min-h-[76px] flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 lg:px-6">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0 lg:hidden"
+                  aria-label="Open navigation"
+                  onClick={() => setMobileNavOpen(true)}
+                >
+                  <Menu />
+                </Button>
+                <div className="min-w-0">
+                  <h1 className="truncate text-lg font-bold leading-6">{pageTitle}</h1>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Eastern Cape · Example data</p>
+                </div>
+              </div>
+
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+                <Select value={siteScope} onValueChange={(value) => setSiteScope(value as SiteScope)} disabled={switchLocked}>
+                  <SelectTrigger aria-label="Selected warehouse" className="h-10 w-full min-w-[170px] bg-background/45 sm:w-[190px]">
+                    <Building2 className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {siteScopes.map((scope) => (
+                      <SelectItem key={scope} value={scope}>
+                        {scope === "ALL" ? "All warehouses" : SITE_NAMES[scope]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <div className="relative hidden w-[220px] md:block">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                  <Input
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    onFocus={() => setCommandOpen(true)}
+                    placeholder="Search users, schools, POs"
+                    aria-label="Search users, schools, and purchase orders"
+                    className="h-10 bg-background/45 pl-9"
+                  />
+                </div>
+                <span className="hidden whitespace-nowrap px-2 text-sm font-medium text-muted-foreground xl:block">{displayDate()}</span>
+                <div className="relative">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Notifications"
+                    title="Notifications"
+                    onClick={() => setNotificationsOpen((open) => !open)}
+                    className="relative"
+                  >
+                    <Bell />
+                    <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-depot-warning" aria-hidden="true" />
+                  </Button>
+                  {notificationsOpen && (
+                    <div className="glass-panel absolute right-0 top-12 z-30 w-[min(320px,calc(100vw-32px))] rounded-xl p-4">
+                      <div className="flex items-center justify-between">
+                        <p className="font-bold">Notifications</p>
+                        <Button variant="ghost" size="icon" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></Button>
+                      </div>
+                      <p className="mt-3 text-sm text-muted-foreground">Three barcode scans need a product match.</p>
+                      <Link to="/receiving" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                        Review receiving <ChevronDown className="h-4 w-4 -rotate-90" />
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </header>
+
+            <main className="depot-page-in flex-1 pb-6" key={path}>
+              {children}
+            </main>
+            <footer className="px-2 pb-1 text-right text-xs text-muted-foreground">Depot · South Africa</footer>
+          </div>
+        </div>
+
+        {commandOpen && (
+          <div className="depot-command-overlay" role="presentation" onClick={() => setCommandOpen(false)}>
+            <section
+              className="depot-command-dialog glass-panel rounded-2xl p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="depot-command-title"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h2 id="depot-command-title" className="font-bold">Quick search</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">TODO(cursor): wire global search for users, schools and purchase orders.</p>
+                </div>
+                <Button variant="ghost" size="icon" aria-label="Close search" onClick={() => setCommandOpen(false)}><X /></Button>
+              </div>
+              <Input
+                autoFocus
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search sections"
+                aria-label="Search sections"
+                className="mt-4 bg-background/70"
+              />
+              <div className="mt-3 max-h-[50vh] overflow-y-auto">
+                {searchItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      onClick={() => setCommandOpen(false)}
+                      className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold hover:bg-accent"
+                    >
+                      <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+                {searchItems.length === 0 && <p className="px-3 py-5 text-sm text-muted-foreground">No matching sections.</p>}
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </DepotShellContext.Provider>
+  );
+}
+
+export function canShellAccessPath(role: DepotRole, pathname: string) {
+  return canAccessDepotPath(role, pathname);
+}
