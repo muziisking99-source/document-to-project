@@ -21,6 +21,7 @@ import { Route as AppReceivingRouteImport } from './routes/_app/receiving'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
 import { Route as AppAccountingAuditRouteImport } from './routes/_app/accounting/audit'
+import { Route as AppAccountingBankReconRouteImport } from './routes/_app/accounting/bank-recon'
 import { Route as AppAccountingInvoicesRouteImport } from './routes/_app/accounting/invoices'
 import { Route as AppAccountingPaymentsRouteImport } from './routes/_app/accounting/payments'
 import { Route as AppAccountingSetupRouteImport } from './routes/_app/accounting/setup'
@@ -88,6 +89,11 @@ const AppAccountingAuditRoute = AppAccountingAuditRouteImport.update({
   path: '/accounting/audit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAccountingBankReconRoute = AppAccountingBankReconRouteImport.update({
+  id: '/accounting/bank-recon',
+  path: '/accounting/bank-recon',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAccountingInvoicesRoute = AppAccountingInvoicesRouteImport.update({
   id: '/accounting/invoices',
   path: '/accounting/invoices',
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AppReportsRoute
   '/stock': typeof AppStockRoute
   '/accounting/audit': typeof AppAccountingAuditRoute
+  '/accounting/bank-recon': typeof AppAccountingBankReconRoute
   '/accounting/invoices': typeof AppAccountingInvoicesRoute
   '/accounting/payments': typeof AppAccountingPaymentsRoute
   '/accounting/setup': typeof AppAccountingSetupRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AppReportsRoute
   '/stock': typeof AppStockRoute
   '/accounting/audit': typeof AppAccountingAuditRoute
+  '/accounting/bank-recon': typeof AppAccountingBankReconRoute
   '/accounting/invoices': typeof AppAccountingInvoicesRoute
   '/accounting/payments': typeof AppAccountingPaymentsRoute
   '/accounting/setup': typeof AppAccountingSetupRoute
@@ -178,6 +186,7 @@ export interface FileRoutesById {
   '/_app/reports': typeof AppReportsRoute
   '/_app/stock': typeof AppStockRoute
   '/_app/accounting/audit': typeof AppAccountingAuditRoute
+  '/_app/accounting/bank-recon': typeof AppAccountingBankReconRoute
   '/_app/accounting/invoices': typeof AppAccountingInvoicesRoute
   '/_app/accounting/payments': typeof AppAccountingPaymentsRoute
   '/_app/accounting/setup': typeof AppAccountingSetupRoute
@@ -200,6 +209,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/stock'
     | '/accounting/audit'
+    | '/accounting/bank-recon'
     | '/accounting/invoices'
     | '/accounting/payments'
     | '/accounting/setup'
@@ -220,6 +230,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/stock'
     | '/accounting/audit'
+    | '/accounting/bank-recon'
     | '/accounting/invoices'
     | '/accounting/payments'
     | '/accounting/setup'
@@ -241,6 +252,7 @@ export interface FileRouteTypes {
     | '/_app/reports'
     | '/_app/stock'
     | '/_app/accounting/audit'
+    | '/_app/accounting/bank-recon'
     | '/_app/accounting/invoices'
     | '/_app/accounting/payments'
     | '/_app/accounting/setup'
@@ -342,6 +354,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountingAuditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/accounting/bank-recon': {
+      id: '/_app/accounting/bank-recon'
+      path: '/accounting/bank-recon'
+      fullPath: '/accounting/bank-recon'
+      preLoaderRoute: typeof AppAccountingBankReconRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/accounting/invoices': {
       id: '/_app/accounting/invoices'
       path: '/accounting/invoices'
@@ -404,6 +423,7 @@ interface AppRouteChildren {
   AppReportsRoute: typeof AppReportsRoute
   AppStockRoute: typeof AppStockRoute
   AppAccountingAuditRoute: typeof AppAccountingAuditRoute
+  AppAccountingBankReconRoute: typeof AppAccountingBankReconRoute
   AppAccountingInvoicesRoute: typeof AppAccountingInvoicesRoute
   AppAccountingPaymentsRoute: typeof AppAccountingPaymentsRoute
   AppAccountingSetupRoute: typeof AppAccountingSetupRoute
@@ -423,6 +443,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppReportsRoute: AppReportsRoute,
   AppStockRoute: AppStockRoute,
   AppAccountingAuditRoute: AppAccountingAuditRoute,
+  AppAccountingBankReconRoute: AppAccountingBankReconRoute,
   AppAccountingInvoicesRoute: AppAccountingInvoicesRoute,
   AppAccountingPaymentsRoute: AppAccountingPaymentsRoute,
   AppAccountingSetupRoute: AppAccountingSetupRoute,

@@ -12,6 +12,7 @@ const PAGE_META: Record<string, { title: string; description: string }> = {
   "/accounting/suppliers": { title: "Accounting suppliers", description: "Review supplier details and bank approvals across both sites." },
   "/accounting/invoices": { title: "Supplier invoices", description: "Review supplier invoices for Depot accounting." },
   "/accounting/payments": { title: "Payments", description: "Review payments requiring Owner and Finance approval." },
+  "/accounting/bank-recon": { title: "Accounting bank recon", description: "Import FNB statements and confirm payment matches." },
   "/accounting/setup": { title: "Accounting setup", description: "Review the accounting setup for Depot warehouses." },
   "/accounting/audit": { title: "Accounting audit", description: "Review accounting changes across East London and Port Elizabeth." },
   "/admin": { title: "Administration overview", description: "Review Depot sites, staff, schools and recent changes." },

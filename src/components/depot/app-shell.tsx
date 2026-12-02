@@ -83,6 +83,7 @@ const ACCOUNTING_LINKS = [
   { label: "Accounting · Suppliers", path: "/accounting/suppliers", icon: Building2 },
   { label: "Accounting · Invoices", path: "/accounting/invoices", icon: FileText },
   { label: "Accounting · Payments", path: "/accounting/payments", icon: CreditCard },
+  { label: "Accounting · Bank Recon", path: "/accounting/bank-recon", icon: CircleDollarSign },
   { label: "Accounting · Setup", path: "/accounting/setup", icon: Settings2 },
   { label: "Accounting · Audit", path: "/accounting/audit", icon: ShieldCheck },
 ] as const;
@@ -99,6 +100,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/accounting/suppliers": "Accounting · Suppliers",
   "/accounting/invoices": "Accounting · Invoices",
   "/accounting/payments": "Accounting · Payments",
+  "/accounting/bank-recon": "Accounting · Bank Recon",
   "/accounting/setup": "Accounting · Setup",
   "/accounting/audit": "Accounting · Audit",
   "/admin": "Admin · Overview",

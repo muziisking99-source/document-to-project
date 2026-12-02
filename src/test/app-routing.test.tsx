@@ -22,4 +22,22 @@ describe("App routing", () => {
       expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
     }
   });
+
+  it("registers Phase 2 accounting and purchase routes", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    for (const path of [
+      "/purchases",
+      "/bank-recon",
+      "/accounting/suppliers",
+      "/accounting/invoices",
+      "/accounting/payments",
+      "/accounting/bank-recon",
+      "/accounting/setup",
+      "/accounting/audit",
+    ]) {
+      const matches = router.matchRoutes(path);
+      expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+    }
+  });
 });
+
