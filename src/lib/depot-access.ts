@@ -7,10 +7,11 @@ export function isDepotRole(value: string | null | undefined): value is DepotRol
 export function canAccessDepotPath(role: DepotRole, pathname: string) {
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
   const isAccountingPath = pathname === "/accounting" || pathname.startsWith("/accounting/");
+  const financeOpsPaths = pathname === "/expenses" || pathname.startsWith("/expenses");
 
   if (isAdminPath) return role === "owner" || role === "site_admin";
   if (isAccountingPath) return role === "owner" || role === "finance";
-  if (role === "finance") return false;
+  if (role === "finance") return financeOpsPaths;
   return true;
 }
 

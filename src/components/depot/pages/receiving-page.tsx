@@ -90,11 +90,13 @@ export function ReceivingPage() {
     }
   }
 
-  function attachDeliveryNote(file: File | null) {
+  async function attachDeliveryNote(file: File | null) {
     if (!active || !file) return;
     try {
-      store.attachReceivingDeliveryNote(actor, active.id, `grn/${active.number}/${file.name}`);
-      toast.success("Delivery note photo attached");
+      const { uploadPickedFile } = await import("@/lib/depot-live/storage");
+      const path = await uploadPickedFile(active.site, "delivery-notes", file);
+      store.attachReceivingDeliveryNote(actor, active.id, path);
+      toast.success("Delivery note uploaded");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Attach failed");
     }

@@ -30,7 +30,7 @@ export function AdminNotificationsPage() {
         <h1 className="text-lg font-semibold">Admin · Notifications</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
-          Templates, defaults, announcements, and site-scoped WhatsApp/email send (demo outbox — no third-party keys).
+          Templates, defaults, announcements, and site-scoped WhatsApp/email. Live mode queues `outbound_messages` and calls the `send-notification` edge function when deployed.
         </p>
       </section>
 

@@ -117,6 +117,30 @@ export function AccountingPaymentsPage() {
                     Download FNB bulk file
                   </Button>
                 )}
+                {(run.status === "paid" || run.status === "approved") && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      try {
+                        const html = store.remittanceHtml(run.id);
+                        const w = window.open("", "_blank");
+                        if (w) {
+                          w.document.write(html);
+                          w.document.close();
+                          w.focus();
+                          w.print();
+                        }
+                        toast.success("Remittance opened for print / PDF");
+                      } catch (error) {
+                        toast.error(error instanceof Error ? error.message : "Remittance blocked");
+                      }
+                    }}
+                  >
+                    Print remittance PDF
+                  </Button>
+                )}
               </div>
             </li>
           ))}

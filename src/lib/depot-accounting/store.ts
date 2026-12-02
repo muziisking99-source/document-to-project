@@ -12,6 +12,17 @@ import {
   threeWayMatch,
   vat201Totals,
 } from "@/lib/depot-accounting/rules";
+import { depotId } from "@/lib/depot-live/ids";
+import {
+  persistDoeClaim,
+  persistDoeReceipt,
+  persistExpense,
+  persistJournal,
+  persistPaymentRun,
+  persistPurchaseOrder,
+  persistSupplier,
+  persistSupplierInvoice,
+} from "@/lib/depot-live/persist";
 
 export type Supplier = {
   id: string;
@@ -116,8 +127,68 @@ export type AccountingAudit = {
 type Actor = { id: string; name: string; role: DepotRole; siteCode: SiteCode | null };
 
 function uid(prefix: string) {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  return depotId(prefix);
 }
+
+export type ExpenseRecord = {
+  id: string;
+  site: SiteCode;
+  number: string;
+  expenseDate: string;
+  category: string;
+  accountCode: string;
+  description: string;
+  supplierName: string | null;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+  vatRate: number;
+  attachmentPath: string | null;
+  status: "draft" | "pending" | "approved" | "paid" | "cancelled";
+  periodYear: number;
+  periodMonth: number;
+};
+
+export type DoeClaim = {
+  id: string;
+  site: SiteCode;
+  schoolId: string | null;
+  schoolOrderId: string | null;
+  schoolName: string;
+  number: string;
+  claimDate: string;
+  dueDate: string | null;
+  description: string;
+  learnerCount: number | null;
+  feedingDays: number | null;
+  ratePerLearnerDay: number;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+  amountReceived: number;
+  status: "draft" | "submitted" | "partially_paid" | "paid" | "cancelled";
+  attachmentPath: string | null;
+};
+
+export type DoeReceipt = {
+  id: string;
+  claimId: string;
+  receiptDate: string;
+  amount: number;
+  reference: string | null;
+};
+
+export type JournalEntry = {
+  id: string;
+  site: SiteCode | null;
+  number: string;
+  entryDate: string;
+  memo: string;
+  status: "draft" | "posted" | "void";
+  lines: { accountCode: string; description: string; debit: number; credit: number }[];
+};
+
+export type AgeingBucket = { current: number; d30: number; d60: number; d90: number; total: number };
 
 function nowIso() {
   return new Date().toISOString();
@@ -222,6 +293,29 @@ class DepotAccountingStore {
     { year: 2026, month: 3, locked: false, lockReason: null },
   ];
   bankLines: BankLine[] = [];
+  expenses: ExpenseRecord[] = [
+    {
+      id: "exp-demo-1",
+      site: "EL",
+      number: "EXP-EL-0001",
+      expenseDate: "2026-03-01",
+      category: "Fuel",
+      accountCode: "5100",
+      description: "Delivery van fuel · March",
+      supplierName: "Engen",
+      subtotal: 2173.91,
+      vatAmount: 326.09,
+      total: 2500,
+      vatRate: 0.15,
+      attachmentPath: null,
+      status: "approved",
+      periodYear: 2026,
+      periodMonth: 3,
+    },
+  ];
+  doeClaims: DoeClaim[] = [];
+  doeReceipts: DoeReceipt[] = [];
+  journals: JournalEntry[] = [];
   audit: AccountingAudit[] = [];
   private listeners = new Set<() => void>();
 
@@ -262,6 +356,36 @@ class DepotAccountingStore {
   hydrateCompany(input: { poRequireTwo?: boolean; fnbAccount?: FnbAccount }) {
     if (typeof input.poRequireTwo === "boolean") this.poRequireTwo = input.poRequireTwo;
     if (input.fnbAccount) this.fnbAccount = { ...input.fnbAccount };
+    this.emit();
+  }
+
+  hydratePurchaseOrders(rows: PurchaseOrder[]) {
+    this.purchaseOrders = rows;
+    this.emit();
+  }
+
+  hydrateInvoices(rows: SupplierInvoice[]) {
+    this.invoices = rows;
+    this.emit();
+  }
+
+  hydratePaymentRuns(rows: PaymentRun[]) {
+    this.paymentRuns = rows;
+    this.emit();
+  }
+
+  hydrateExpenses(rows: ExpenseRecord[]) {
+    this.expenses = rows;
+    this.emit();
+  }
+
+  hydrateDoeClaims(rows: DoeClaim[]) {
+    this.doeClaims = rows;
+    this.emit();
+  }
+
+  hydrateJournals(rows: JournalEntry[]) {
+    this.journals = rows;
     this.emit();
   }
 
@@ -411,6 +535,7 @@ class DepotAccountingStore {
     };
     this.suppliers.unshift(supplier);
     this.log(actor, "supplier_create", supplier.name);
+    void persistSupplier(supplier);
     this.emit();
     return supplier;
   }
@@ -514,6 +639,7 @@ class DepotAccountingStore {
     };
     this.purchaseOrders.unshift(po);
     this.log(actor, "po_created", po.number);
+    void persistPurchaseOrder(po);
     this.emit();
     return po;
   }
@@ -544,6 +670,7 @@ class DepotAccountingStore {
       po.status = "approved";
     }
     this.log(actor, "po_approved", po.number);
+    void persistPurchaseOrder(po);
     this.emit();
     return po;
   }
@@ -612,6 +739,7 @@ class DepotAccountingStore {
     };
     this.invoices.unshift(invoice);
     this.log(actor, "invoice_captured", `${invoice.number} · ${invoice.matchStatus}`);
+    void persistSupplierInvoice(invoice);
     this.emit();
     return invoice;
   }
@@ -651,6 +779,7 @@ class DepotAccountingStore {
     };
     this.paymentRuns.unshift(run);
     this.log(actor, "payment_run_created", run.number);
+    void persistPaymentRun(run);
     this.emit();
     return run;
   }
@@ -716,8 +845,290 @@ class DepotAccountingStore {
       run.status = "paid";
       this.log(actor, "payment_dual_approved_exported", run.number);
     }
+    void persistPaymentRun(run);
     this.emit();
     return run;
+  }
+
+  createExpense(
+    actor: Actor,
+    input: {
+      site: SiteCode;
+      expenseDate: string;
+      category: string;
+      accountCode?: string;
+      description: string;
+      supplierName?: string;
+      amountInclVat: number;
+      vatRate?: number;
+      attachmentPath?: string;
+      overrideReason?: string;
+    },
+  ) {
+    if (actor.role !== "owner" && actor.role !== "finance" && actor.role !== "site_admin") {
+      throw new Error("Only Owner, Finance or Site Admin can capture expenses.");
+    }
+    if (actor.siteCode && actor.siteCode !== input.site && actor.role !== "owner" && actor.role !== "finance") {
+      throw new Error("Wrong site for this expense.");
+    }
+    this.assertCanPost(actor, input.expenseDate, input.overrideReason);
+    const vatRate = input.vatRate ?? 0.15;
+    const total = input.amountInclVat;
+    const subtotal = Math.round((total / (1 + vatRate)) * 100) / 100;
+    const vatAmount = Math.round((total - subtotal) * 100) / 100;
+    const [year, month] = input.expenseDate.split("-").map(Number);
+    const n = this.expenses.filter((e) => e.site === input.site).length + 1;
+    const expense: ExpenseRecord = {
+      id: uid("exp"),
+      site: input.site,
+      number: `EXP-${input.site}-${String(n).padStart(4, "0")}`,
+      expenseDate: input.expenseDate,
+      category: input.category,
+      accountCode: input.accountCode ?? "5100",
+      description: input.description,
+      supplierName: input.supplierName ?? null,
+      subtotal,
+      vatAmount,
+      total,
+      vatRate,
+      attachmentPath: input.attachmentPath ?? null,
+      status: "pending",
+      periodYear: year ?? 2026,
+      periodMonth: month ?? 1,
+    };
+    this.expenses.unshift(expense);
+    this.log(actor, "expense_created", expense.number);
+    void persistExpense({ ...expense, createdBy: actor.id });
+    this.emit();
+    return expense;
+  }
+
+  approveExpense(actor: Actor, expenseId: string) {
+    this.ensureAccounting(actor);
+    const expense = this.expenses.find((e) => e.id === expenseId);
+    if (!expense) throw new Error("Expense not found");
+    expense.status = "approved";
+    this.log(actor, "expense_approved", expense.number);
+    void persistExpense({ ...expense, createdBy: actor.id });
+    this.emit();
+    return expense;
+  }
+
+  markExpensePaid(actor: Actor, expenseId: string) {
+    this.ensureAccounting(actor);
+    const expense = this.expenses.find((e) => e.id === expenseId);
+    if (!expense) throw new Error("Expense not found");
+    if (expense.status !== "approved") throw new Error("Approve the expense first.");
+    expense.status = "paid";
+    this.log(actor, "expense_paid", expense.number);
+    void persistExpense({ ...expense, createdBy: actor.id });
+    this.emit();
+    return expense;
+  }
+
+  createDoeClaimFromDispatch(
+    actor: Actor,
+    input: {
+      site: SiteCode;
+      schoolId: string;
+      schoolOrderId: string;
+      schoolName: string;
+      learnerCount: number;
+      feedingDays: number;
+      ratePerLearnerDay?: number;
+    },
+  ) {
+    if (this.doeClaims.some((c) => c.schoolOrderId === input.schoolOrderId)) {
+      return this.doeClaims.find((c) => c.schoolOrderId === input.schoolOrderId)!;
+    }
+    const rate = input.ratePerLearnerDay ?? 4.5;
+    const subtotal = Math.round(input.learnerCount * input.feedingDays * rate * 100) / 100;
+    const vatAmount = 0; // DOE claims typically zero-rated food
+    const claimDate = new Date().toISOString().slice(0, 10);
+    const n = this.doeClaims.filter((c) => c.site === input.site).length + 1;
+    const claim: DoeClaim = {
+      id: uid("doe"),
+      site: input.site,
+      schoolId: input.schoolId,
+      schoolOrderId: input.schoolOrderId,
+      schoolName: input.schoolName,
+      number: `DOE-${input.site}-${String(n).padStart(4, "0")}`,
+      claimDate,
+      dueDate: null,
+      description: `NSNP claim · ${input.schoolName} · ${input.feedingDays} feeding days`,
+      learnerCount: input.learnerCount,
+      feedingDays: input.feedingDays,
+      ratePerLearnerDay: rate,
+      subtotal,
+      vatAmount,
+      total: subtotal + vatAmount,
+      amountReceived: 0,
+      status: "draft",
+      attachmentPath: null,
+    };
+    this.doeClaims.unshift(claim);
+    this.log(actor, "doe_claim_draft", claim.number);
+    void persistDoeClaim({ ...claim, createdBy: actor.id });
+    this.emit();
+    return claim;
+  }
+
+  submitDoeClaim(actor: Actor, claimId: string) {
+    this.ensureAccounting(actor);
+    const claim = this.doeClaims.find((c) => c.id === claimId);
+    if (!claim) throw new Error("Claim not found");
+    claim.status = "submitted";
+    if (!claim.dueDate) {
+      const d = new Date(claim.claimDate);
+      d.setDate(d.getDate() + 30);
+      claim.dueDate = d.toISOString().slice(0, 10);
+    }
+    this.log(actor, "doe_claim_submitted", claim.number);
+    void persistDoeClaim({ ...claim, createdBy: actor.id });
+    this.emit();
+    return claim;
+  }
+
+  recordDoeReceipt(actor: Actor, claimId: string, amount: number, reference: string, receiptDate: string) {
+    this.ensureAccounting(actor);
+    const claim = this.doeClaims.find((c) => c.id === claimId);
+    if (!claim) throw new Error("Claim not found");
+    if (amount <= 0) throw new Error("Receipt amount must be positive.");
+    const receipt: DoeReceipt = {
+      id: uid("drc"),
+      claimId,
+      receiptDate,
+      amount,
+      reference: reference || null,
+    };
+    this.doeReceipts.unshift(receipt);
+    claim.amountReceived = Math.round((claim.amountReceived + amount) * 100) / 100;
+    if (claim.amountReceived >= claim.total) claim.status = "paid";
+    else claim.status = "partially_paid";
+    this.log(actor, "doe_receipt", `${claim.number} · R${amount}`);
+    void persistDoeReceipt({ ...receipt, createdBy: actor.id });
+    void persistDoeClaim({ ...claim, createdBy: actor.id });
+    this.emit();
+    return { claim, receipt };
+  }
+
+  postJournal(
+    actor: Actor,
+    input: {
+      site: SiteCode | null;
+      entryDate: string;
+      memo: string;
+      lines: { accountCode: string; description: string; debit: number; credit: number }[];
+      overrideReason?: string;
+    },
+  ) {
+    this.ensureAccounting(actor);
+    this.assertCanPost(actor, input.entryDate, input.overrideReason);
+    const debit = input.lines.reduce((s, l) => s + l.debit, 0);
+    const credit = input.lines.reduce((s, l) => s + l.credit, 0);
+    if (Math.abs(debit - credit) > 0.01) throw new Error("Journal must balance (debits = credits).");
+    if (input.lines.length < 2) throw new Error("Journal needs at least two lines.");
+    const n = this.journals.length + 1;
+    const entry: JournalEntry = {
+      id: uid("jnl"),
+      site: input.site,
+      number: `JNL-${String(n).padStart(4, "0")}`,
+      entryDate: input.entryDate,
+      memo: input.memo,
+      status: "posted",
+      lines: input.lines,
+    };
+    this.journals.unshift(entry);
+    this.log(actor, "journal_posted", entry.number);
+    void persistJournal({ ...entry, createdBy: actor.id });
+    this.emit();
+    return entry;
+  }
+
+  creditorAgeing(asOf = new Date().toISOString().slice(0, 10)): (AgeingBucket & { supplierId: string; supplierName: string })[] {
+    const bySupplier = new Map<string, AgeingBucket & { supplierId: string; supplierName: string }>();
+    for (const inv of this.invoices.filter((i) => i.status !== "paid")) {
+      const supplier = this.suppliers.find((s) => s.id === inv.supplierId);
+      const key = inv.supplierId;
+      const row =
+        bySupplier.get(key) ??
+        ({
+          supplierId: key,
+          supplierName: supplier?.name ?? key,
+          current: 0,
+          d30: 0,
+          d60: 0,
+          d90: 0,
+          total: 0,
+        } as AgeingBucket & { supplierId: string; supplierName: string });
+      const days = Math.floor((Date.parse(asOf) - Date.parse(inv.invoiceDate)) / 86400000);
+      if (days <= 30) row.current += inv.total;
+      else if (days <= 60) row.d30 += inv.total;
+      else if (days <= 90) row.d60 += inv.total;
+      else row.d90 += inv.total;
+      row.total += inv.total;
+      bySupplier.set(key, row);
+    }
+    return [...bySupplier.values()];
+  }
+
+  debtorAgeing(asOf = new Date().toISOString().slice(0, 10)): (AgeingBucket & { claimId: string; label: string })[] {
+    return this.doeClaims
+      .filter((c) => c.status === "submitted" || c.status === "partially_paid")
+      .map((c) => {
+        const outstanding = c.total - c.amountReceived;
+        const basis = c.dueDate ?? c.claimDate;
+        const days = Math.floor((Date.parse(asOf) - Date.parse(basis)) / 86400000);
+        const bucket: AgeingBucket = { current: 0, d30: 0, d60: 0, d90: 0, total: outstanding };
+        if (days <= 0) bucket.current = outstanding;
+        else if (days <= 30) bucket.d30 = outstanding;
+        else if (days <= 60) bucket.d60 = outstanding;
+        else bucket.d90 = outstanding;
+        return { claimId: c.id, label: `${c.number} · ${c.schoolName}`, ...bucket };
+      });
+  }
+
+  supplierStatement(supplierId: string) {
+    const supplier = this.suppliers.find((s) => s.id === supplierId);
+    if (!supplier) throw new Error("Supplier not found");
+    const invoices = this.invoices.filter((i) => i.supplierId === supplierId);
+    const paid = invoices.filter((i) => i.status === "paid").reduce((s, i) => s + i.total, 0);
+    const open = invoices.filter((i) => i.status !== "paid").reduce((s, i) => s + i.total, 0);
+    return { supplier, invoices, paid, open, balance: open };
+  }
+
+  remittanceHtml(runId: string) {
+    const run = this.paymentRuns.find((r) => r.id === runId);
+    if (!run) throw new Error("Payment run not found");
+    if (run.status !== "paid" && run.status !== "approved") {
+      throw new Error("Remittance available after dual approval.");
+    }
+    const lines = run.invoiceIds.map((id) => {
+      const inv = this.invoices.find((i) => i.id === id)!;
+      const supplier = this.suppliers.find((s) => s.id === inv.supplierId)!;
+      if (remittanceUsesPendingBank({ hasPendingBankChange: supplier.pendingBank?.status === "pending" })) {
+        throw new Error(`Pending bank details block remittance for ${supplier.name}`);
+      }
+      return { inv, supplier };
+    });
+    const rows = lines
+      .map(
+        ({ inv, supplier }) =>
+          `<tr><td>${inv.number}</td><td>${supplier.name}</td><td>${supplier.bankName} ${supplier.accountNumber}</td><td style="text-align:right">R${inv.total.toFixed(2)}</td></tr>`,
+      )
+      .join("");
+    const total = lines.reduce((s, l) => s + l.inv.total, 0);
+    return `<!doctype html><html><head><title>Remittance ${run.number}</title>
+      <style>body{font-family:Segoe UI,sans-serif;padding:24px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px;text-align:left}</style></head>
+      <body>
+        <h1>Remittance advice · ${run.number}</h1>
+        <p>${this.fnbAccount.accountName} · Acc ${this.fnbAccount.accountNumber}</p>
+        <table><thead><tr><th>Invoice</th><th>Supplier</th><th>Bank</th><th>Amount</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><td colspan="3"><strong>Total</strong></td><td style="text-align:right"><strong>R${total.toFixed(2)}</strong></td></tr></tfoot>
+      </table>
+      <p style="margin-top:24px;color:#666">Generated by Depot · print or save as PDF</p>
+      </body></html>`;
   }
 
   lockPeriod(actor: Actor, year: number, month: number, reason: string) {

@@ -28,9 +28,12 @@ describe("App routing", () => {
     for (const path of [
       "/purchases",
       "/bank-recon",
+      "/expenses",
       "/accounting/suppliers",
       "/accounting/invoices",
       "/accounting/payments",
+      "/accounting/income",
+      "/accounting/books",
       "/accounting/bank-recon",
       "/accounting/setup",
       "/accounting/audit",

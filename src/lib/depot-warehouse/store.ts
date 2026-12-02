@@ -15,7 +15,18 @@ import {
   isDuplicateScan,
   suggestFifoBatch,
 } from "@/lib/depot-warehouse/rules";
-import { persistAuditLog, persistSchoolUpsert } from "@/lib/depot-live/persist";
+import { depotId } from "@/lib/depot-live/ids";
+import {
+  persistAuditLog,
+  persistMovement,
+  persistReceivingSession,
+  persistSchoolOrder,
+  persistSchoolUpsert,
+  persistStockBatch,
+  persistStockTake,
+  persistWorkClaim,
+  persistProduct,
+} from "@/lib/depot-live/persist";
 
 export type ProductRecord = {
   id: string;
@@ -174,7 +185,7 @@ const HOLIDAYS_2026 = [
 ];
 
 function uid(prefix: string) {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  return depotId(prefix);
 }
 
 function nowIso() {
@@ -302,6 +313,78 @@ class DepotWarehouseStore {
     this.emit();
   }
 
+  hydrateBatches(batches: BatchRecord[]) {
+    this.batches = batches;
+    this.emit();
+  }
+
+  hydrateReceiving(sessions: ReceivingSession[]) {
+    this.receiving = sessions;
+    this.emit();
+  }
+
+  hydrateOrders(orders: SchoolOrder[]) {
+    this.orders = orders;
+    this.emit();
+  }
+
+  hydrateStockTakes(takes: StockTake[]) {
+    this.stockTakes = takes;
+    this.emit();
+  }
+
+  hydrateMovements(movements: Movement[]) {
+    this.movements = movements;
+    this.emit();
+  }
+
+  hydrateClaims(claims: WorkClaim[]) {
+    this.claims = claims;
+    this.emit();
+  }
+
+  /** Bulk learner CSV: EMIS,learners[,term] */
+  importLearnerCsv(actor: Actor, csvText: string, defaultTerm = `Term update · ${new Date().toLocaleDateString("en-ZA")}`) {
+    if (!canManageSchools(actor.role)) throw new Error("Only Owner or Site Admin can import learner counts.");
+    const lines = csvText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    let updated = 0;
+    for (const line of lines) {
+      if (/^emis/i.test(line)) continue;
+      const [emis, learnersRaw, term] = line.split(",").map((c) => c.trim());
+      const school = this.schools.find((s) => s.emis === emis);
+      if (!school) continue;
+      this.ensureSite(actor, school.site);
+      const learners = Number(learnersRaw);
+      if (!learners || learners <= 0) continue;
+      if (school.learners !== learners) {
+        school.history.unshift({
+          term: term || defaultTerm,
+          count: learners,
+          changedBy: actor.name,
+          date: new Date().toLocaleDateString("en-ZA"),
+        });
+        school.learners = learners;
+        void persistSchoolUpsert(school);
+        updated += 1;
+      }
+    }
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "learner_csv_import",
+      recordType: "school",
+      recordId: "bulk",
+      site: actor.siteCode,
+      oldValues: null,
+      newValues: { updated },
+    });
+    this.emit();
+    return updated;
+  }
+
   refreshClaimActivity(type: WorkClaim["claimableType"], id: string) {
     const claim = this.claims.find((c) => c.claimableType === type && c.claimableId === id && c.status === "active");
     if (claim) {
@@ -349,6 +432,7 @@ class DepotWarehouseStore {
       deliveryNotePath: null,
     };
     this.receiving.unshift(session);
+    void persistReceivingSession({ ...session, createdBy: actor.id });
     this.emit();
     return session;
   }
@@ -410,6 +494,8 @@ class DepotWarehouseStore {
       existing.lastActivityAt = nowIso();
       existing.status = "active";
     }
+    const active = this.claims.find((c) => c.claimableType === type && c.claimableId === id && c.status === "active");
+    if (active) void persistWorkClaim(active);
     this.emit();
   }
 
@@ -425,6 +511,7 @@ class DepotWarehouseStore {
       throw new Error("Only the claim holder or a supervisor can release this claim.");
     }
     claim.status = "released";
+    void persistWorkClaim({ ...claim, takeoverReason: reason });
     this.appendAudit({
       actorId: actor.id,
       actorName: actor.name,
@@ -453,6 +540,7 @@ class DepotWarehouseStore {
       oldValues: null,
       newValues: { path },
     });
+    void persistReceivingSession({ ...session, createdBy: actor.id });
     this.emit();
   }
 
@@ -681,7 +769,7 @@ class DepotWarehouseStore {
       batch.version += 1;
     }
 
-    this.movements.unshift({
+    const movement: Movement = {
       id: uid("mv"),
       site: session.site,
       type: "IN",
@@ -689,10 +777,14 @@ class DepotWarehouseStore {
       at: nowIso(),
       who: actor.name,
       lines: session.lines.map((l) => ({ productId: l.productId, qty: l.qty, batchId: null })),
-    });
+    };
+    this.movements.unshift(movement);
     session.status = "posted";
     const claim = this.claims.find((c) => c.claimableType === "receiving" && c.claimableId === sessionId && c.status === "active");
-    if (claim) claim.status = "released";
+    if (claim) {
+      claim.status = "released";
+      void persistWorkClaim(claim);
+    }
     this.appendAudit({
       actorId: actor.id,
       actorName: actor.name,
@@ -702,6 +794,24 @@ class DepotWarehouseStore {
       site: session.site,
       oldValues: null,
       newValues: { number: session.number, lines: session.lines.length },
+    });
+    for (const batch of this.batches.filter((b) => session.lines.some((l) => l.productId === b.productId && l.expiryDate === b.expiryDate && b.site === session.site))) {
+      void persistStockBatch(batch);
+    }
+    void persistReceivingSession({ ...session, createdBy: actor.id });
+    void persistMovement({ ...movement, whoId: actor.id });
+    // Feed Accounting three-way match with posted GRN summary
+    void import("@/lib/depot-accounting/store").then(({ accountingStore }) => {
+      accountingStore.grns.unshift({
+        id: session.id,
+        site: session.site,
+        number: session.number,
+        supplierName: session.supplierName,
+        lines: session.lines.map((l) => {
+          const product = this.products.find((p) => p.id === l.productId);
+          return { description: product?.name ?? l.productId, qty: l.qty };
+        }),
+      });
     });
     this.emit();
     return session;
@@ -760,6 +870,7 @@ class DepotWarehouseStore {
       };
       this.orders.unshift(order);
       created.push(order);
+      void persistSchoolOrder(order);
     }
     this.emit();
     return created;
@@ -895,7 +1006,7 @@ class DepotWarehouseStore {
     }
 
     this.batches = applyDispatchToBatches(this.batches, deductions);
-    this.movements.unshift({
+    const movement: Movement = {
       id: uid("mv"),
       site: order.site,
       type: "OUT",
@@ -905,13 +1016,17 @@ class DepotWarehouseStore {
       lines: order.lines
         .filter((l) => l.qtyPicked > 0)
         .map((l) => ({ productId: l.productId, qty: l.qtyPicked, batchId: l.suggestedBatchId })),
-    });
+    };
+    this.movements.unshift(movement);
 
     order.status = "dispatched";
     order.deliveryNoteHtml = this.buildDeliveryNote(order);
     order.audit.push({ at: nowIso(), action: "Dispatched; stock reduced (FIFO)", who: actor.name });
     const claim = this.claims.find((c) => c.claimableType === "picking" && c.claimableId === orderId && c.status === "active");
-    if (claim) claim.status = "released";
+    if (claim) {
+      claim.status = "released";
+      void persistWorkClaim(claim);
+    }
     this.appendAudit({
       actorId: actor.id,
       actorName: actor.name,
@@ -921,6 +1036,30 @@ class DepotWarehouseStore {
       site: order.site,
       oldValues: null,
       newValues: { number: order.number, deductions: deductions.length },
+    });
+    for (const d of deductions) {
+      const batch = this.batches.find((b) => b.id === d.batchId);
+      if (batch) void persistStockBatch(batch);
+    }
+    void persistSchoolOrder(order);
+    void persistMovement({ ...movement, whoId: actor.id });
+    // Auto-create DOE claim draft from dispatch (department income)
+    void import("@/lib/depot-accounting/store").then(({ accountingStore }) => {
+      try {
+        accountingStore.createDoeClaimFromDispatch(
+          { id: actor.id, name: actor.name, role: actor.role, siteCode: actor.siteCode },
+          {
+            site: order.site,
+            schoolId: order.schoolId,
+            schoolOrderId: order.id,
+            schoolName: order.schoolName,
+            learnerCount: order.learnerCount,
+            feedingDays: order.feedingDays,
+          },
+        );
+      } catch {
+        /* finance-only in live books; warehouse still dispatches */
+      }
     });
     this.emit();
     return order;
@@ -932,6 +1071,7 @@ class DepotWarehouseStore {
     this.ensureSite(actor, order.site);
     order.podPath = path;
     order.audit.push({ at: nowIso(), action: "POD uploaded", who: actor.name });
+    void persistSchoolOrder(order);
     this.emit();
   }
 
@@ -987,6 +1127,7 @@ class DepotWarehouseStore {
       oldValues: old,
       newValues: patch,
     });
+    void persistProduct(product);
     this.emit();
   }
 
@@ -1126,6 +1267,7 @@ class DepotWarehouseStore {
       })),
     };
     this.stockTakes.unshift(take);
+    void persistStockTake({ ...take, createdBy: actor.id });
     this.emit();
     return take;
   }
@@ -1138,6 +1280,7 @@ class DepotWarehouseStore {
     const line = take.lines.find((l) => l.id === lineId);
     if (!line) throw new Error("Line not found");
     line.countedQty = counted;
+    this.refreshClaimActivity("stock_take", takeId);
     this.emit();
   }
 
@@ -1146,6 +1289,7 @@ class DepotWarehouseStore {
     if (!take) throw new Error("Stock-take not found");
     this.ensureSite(actor, take.site);
     take.status = "variance_pending";
+    void persistStockTake({ ...take, createdBy: actor.id });
     this.emit();
   }
 
@@ -1162,7 +1306,8 @@ class DepotWarehouseStore {
       if (variance === 0) continue;
       batch.qtyOnHand = line.countedQty;
       batch.version += 1;
-      this.movements.unshift({
+      void persistStockBatch(batch);
+      const movement: Movement = {
         id: uid("mv"),
         site: take.site,
         type: "ADJUST",
@@ -1170,11 +1315,17 @@ class DepotWarehouseStore {
         at: nowIso(),
         who: actor.name,
         lines: [{ productId: line.productId, qty: variance, batchId: batch.id }],
-      });
+      };
+      this.movements.unshift(movement);
+      void persistMovement({ ...movement, whoId: actor.id });
     }
     take.status = "posted";
     const claim = this.claims.find((c) => c.claimableType === "stock_take" && c.claimableId === takeId && c.status === "active");
-    if (claim) claim.status = "released";
+    if (claim) {
+      claim.status = "released";
+      void persistWorkClaim(claim);
+    }
+    void persistStockTake({ ...take, createdBy: actor.id });
     this.emit();
   }
 

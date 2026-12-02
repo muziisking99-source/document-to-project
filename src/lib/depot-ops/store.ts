@@ -3,6 +3,10 @@ import { DEMO_USERS } from "@/lib/depot-demo-data";
 import { adminStore } from "@/lib/depot-admin/store";
 import { accountingStore } from "@/lib/depot-accounting/store";
 import { warehouseStore } from "@/lib/depot-warehouse/store";
+import { depotId } from "@/lib/depot-live/ids";
+import { isDepotLive } from "@/lib/depot-live/mode";
+import { persistOutboundMessage } from "@/lib/depot-live/persist";
+import { supabase } from "@/integrations/supabase/client";
 import {
   buildRouteSheetHtml,
   planDeliveryRoute,
@@ -45,7 +49,7 @@ export type JobRun = {
 type Actor = { id: string; name: string; role: DepotRole; siteCode: SiteCode | null };
 
 function uid(prefix: string) {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  return depotId(prefix);
 }
 
 function nowIso() {
@@ -193,14 +197,63 @@ class DepotOpsStore {
         site: params.site,
         alertType: params.alertType,
         at: nowIso(),
-        status: "sent",
+        status: "queued",
       };
       created.push(msg);
       this.outbound.unshift(msg);
+      void this.dispatchOutbound(msg);
     }
     this.enqueueJob("notification", `${params.alertType} via ${params.channel} · ${created.length} recipients`);
     this.emit();
     return created;
+  }
+
+  /** Persist + attempt Edge Function `send-notification` when live; falls back to queued/sent local. */
+  private async dispatchOutbound(msg: OutboundMessage) {
+    const siteCode = msg.site === "ALL" ? null : msg.site;
+    if (!isDepotLive()) {
+      msg.status = "sent";
+      this.emit();
+      return;
+    }
+    try {
+      const { error } = await supabase.functions.invoke("send-notification", {
+        body: {
+          channel: msg.channel,
+          to: msg.to,
+          subject: msg.subject,
+          body: msg.body,
+          alertType: msg.alertType,
+        },
+      });
+      msg.status = error ? "failed" : "sent";
+      void persistOutboundMessage({
+        id: msg.id,
+        channel: msg.channel,
+        toAddress: msg.to,
+        subject: msg.subject,
+        body: msg.body,
+        alertType: msg.alertType,
+        site: siteCode,
+        status: msg.status,
+        error: error?.message ?? null,
+      });
+    } catch (error) {
+      // No edge function yet — keep queued in DB for a worker to pick up
+      msg.status = "queued";
+      void persistOutboundMessage({
+        id: msg.id,
+        channel: msg.channel,
+        toAddress: msg.to,
+        subject: msg.subject,
+        body: msg.body,
+        alertType: msg.alertType,
+        site: siteCode,
+        status: "queued",
+        error: error instanceof Error ? error.message : "provider unavailable",
+      });
+    }
+    this.emit();
   }
 
   computeProfitability() {

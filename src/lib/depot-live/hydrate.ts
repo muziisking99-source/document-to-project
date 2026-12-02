@@ -49,7 +49,7 @@ export async function hydrateDepotFromLive(session: DepotSession) {
 
     const { data: schools } = await db()
       .from("schools")
-      .select("id, name, emis, area, site_id, learners, frequency, delivery_days, status");
+      .select("id, name, emis, area, site_id, learners, learner_count, frequency, delivery_days, status");
     if (schools?.length) {
       const mapped: DemoSchool[] = schools
         .map((s: any) => {
@@ -61,7 +61,7 @@ export async function hydrateDepotFromLive(session: DepotSession) {
             emis: String(s.emis),
             area: s.area ?? "",
             site,
-            learners: Number(s.learners) || 0,
+            learners: Number(s.learners ?? s.learner_count) || 0,
             frequency: s.frequency,
             days: Array.isArray(s.delivery_days) ? s.delivery_days : ["Mon"],
             status: s.status === "disabled" ? "disabled" : "active",
@@ -214,6 +214,309 @@ export async function hydrateDepotFromLive(session: DepotSession) {
         })),
       );
       loaded["profiles"] = profiles.length;
+    }
+
+    const { data: batches } = await db()
+      .from("stock_batches")
+      .select("id, site_id, product_id, batch_code, expiry_date, qty_on_hand, unit_cost, version");
+    if (batches?.length) {
+      warehouseStore.hydrateBatches(
+        batches
+          .map((b: any) => {
+            const site = siteById.get(b.site_id);
+            if (!site) return null;
+            return {
+              id: b.id,
+              site,
+              productId: b.product_id,
+              batchCode: b.batch_code ?? "",
+              expiryDate: b.expiry_date,
+              qtyOnHand: Number(b.qty_on_hand) || 0,
+              unitCost: Number(b.unit_cost) || 0,
+              version: Number(b.version) || 1,
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["batches"] = batches.length;
+    }
+
+    const { data: receiving } = await db()
+      .from("receiving_sessions")
+      .select("id, site_id, number, supplier_name, status, delivery_note_path, receiving_lines(*)")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (receiving?.length) {
+      warehouseStore.hydrateReceiving(
+        receiving
+          .map((r: any) => {
+            const site = siteById.get(r.site_id);
+            if (!site) return null;
+            return {
+              id: r.id,
+              site,
+              number: r.number,
+              supplierName: r.supplier_name ?? "",
+              status: r.status,
+              deliveryNotePath: r.delivery_note_path,
+              lines: (r.receiving_lines ?? []).map((l: any) => ({
+                id: l.id,
+                productId: l.product_id,
+                barcode: l.barcode,
+                batchCode: l.batch_code ?? "",
+                expiryDate: l.expiry_date ?? "",
+                qty: Number(l.qty) || 0,
+                scanIds: [],
+              })),
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["receiving"] = receiving.length;
+    }
+
+    const { data: orders } = await db()
+      .from("school_orders")
+      .select(
+        "id, site_id, school_id, number, period_start, period_end, feeding_days, learner_count, status, short_reason, pod_path, schools(name), school_order_lines(*)",
+      )
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (orders?.length) {
+      warehouseStore.hydrateOrders(
+        orders
+          .map((o: any) => {
+            const site = siteById.get(o.site_id);
+            if (!site) return null;
+            return {
+              id: o.id,
+              site,
+              schoolId: o.school_id,
+              schoolName: o.schools?.name ?? "School",
+              number: o.number,
+              periodStart: o.period_start,
+              periodEnd: o.period_end,
+              feedingDays: Number(o.feeding_days) || 0,
+              learnerCount: Number(o.learner_count) || 0,
+              status: o.status,
+              shortReason: o.short_reason,
+              deliveryNoteHtml: null,
+              podPath: o.pod_path,
+              audit: [],
+              lines: (o.school_order_lines ?? []).map((l: any) => ({
+                id: l.id,
+                productId: l.product_id,
+                qtyOrdered: Number(l.qty_ordered) || 0,
+                qtyPicked: Number(l.qty_picked) || 0,
+                suggestedBatchId: l.suggested_batch_id,
+                qtyChangeReason: l.qty_change_reason,
+              })),
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["orders"] = orders.length;
+    }
+
+    const { data: takes } = await db()
+      .from("stock_takes")
+      .select("id, site_id, number, take_type, status, stock_take_lines(*)")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (takes?.length) {
+      warehouseStore.hydrateStockTakes(
+        takes
+          .map((t: any) => {
+            const site = siteById.get(t.site_id);
+            if (!site) return null;
+            return {
+              id: t.id,
+              site,
+              number: t.number,
+              takeType: t.take_type,
+              status: t.status,
+              lines: (t.stock_take_lines ?? []).map((l: any) => ({
+                id: l.id,
+                productId: l.product_id,
+                batchId: l.batch_id,
+                systemQty: Number(l.system_qty) || 0,
+                countedQty: l.counted_qty === null ? null : Number(l.counted_qty),
+              })),
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["stockTakes"] = takes.length;
+    }
+
+    const { data: pos } = await db()
+      .from("purchase_orders")
+      .select("id, site_id, number, supplier_id, status, require_two, approver_1_id, approver_2_id, created_by, purchase_order_lines(*)")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (pos?.length) {
+      accountingStore.hydratePurchaseOrders(
+        pos
+          .map((p: any) => {
+            const site = siteById.get(p.site_id);
+            if (!site) return null;
+            return {
+              id: p.id,
+              site,
+              number: p.number,
+              supplierId: p.supplier_id,
+              status: p.status,
+              requireTwo: Boolean(p.require_two),
+              approver1Id: p.approver_1_id,
+              approver2Id: p.approver_2_id,
+              createdBy: p.created_by ?? "",
+              lines: (p.purchase_order_lines ?? []).map((l: any) => ({
+                id: l.id,
+                description: l.description,
+                qtyOrdered: Number(l.qty_ordered) || 0,
+                unitCost: Number(l.unit_cost) || 0,
+                vatRate: Number(l.vat_rate) || 0.15,
+              })),
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["purchaseOrders"] = pos.length;
+    }
+
+    const { data: invoices } = await db()
+      .from("supplier_invoices")
+      .select("*, supplier_invoice_lines(*)")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (invoices?.length) {
+      accountingStore.hydrateInvoices(
+        invoices
+          .map((i: any) => {
+            const site = siteById.get(i.site_id);
+            if (!site) return null;
+            return {
+              id: i.id,
+              site,
+              supplierId: i.supplier_id,
+              poId: i.po_id,
+              grnId: i.grn_id,
+              number: i.number,
+              invoiceDate: i.invoice_date,
+              subtotal: Number(i.subtotal) || 0,
+              vatAmount: Number(i.vat_amount) || 0,
+              total: Number(i.total) || 0,
+              matchStatus: i.match_status,
+              exceptionReason: i.exception_reason,
+              exceptionApprovedBy: i.exception_approved_by,
+              attachmentPath: i.attachment_path,
+              status: i.status,
+              periodYear: i.period_year ?? 2026,
+              periodMonth: i.period_month ?? 1,
+              lines: (i.supplier_invoice_lines ?? []).map((l: any) => ({
+                id: l.id,
+                description: l.description,
+                qty: Number(l.qty) || 0,
+                unitCost: Number(l.unit_cost) || 0,
+                vatRate: Number(l.vat_rate) || 0.15,
+                poQty: Number(l.po_qty) || 0,
+                grnQty: Number(l.grn_qty) || 0,
+              })),
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["invoices"] = invoices.length;
+    }
+
+    const { data: expenses } = await db().from("expenses").select("*").order("created_at", { ascending: false }).limit(200);
+    if (expenses?.length) {
+      accountingStore.hydrateExpenses(
+        expenses
+          .map((e: any) => {
+            const site = siteById.get(e.site_id);
+            if (!site) return null;
+            return {
+              id: e.id,
+              site,
+              number: e.number,
+              expenseDate: e.expense_date,
+              category: e.category,
+              accountCode: e.account_code,
+              description: e.description,
+              supplierName: e.supplier_name,
+              subtotal: Number(e.subtotal) || 0,
+              vatAmount: Number(e.vat_amount) || 0,
+              total: Number(e.total) || 0,
+              vatRate: Number(e.vat_rate) || 0.15,
+              attachmentPath: e.attachment_path,
+              status: e.status,
+              periodYear: e.period_year ?? 2026,
+              periodMonth: e.period_month ?? 1,
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["expenses"] = expenses.length;
+    }
+
+    const { data: doeClaims } = await db().from("doe_claims").select("*").order("created_at", { ascending: false }).limit(200);
+    if (doeClaims?.length) {
+      const schoolNameById = new Map(warehouseStore.schools.map((s) => [s.id, s.name]));
+      accountingStore.hydrateDoeClaims(
+        doeClaims
+          .map((c: any) => {
+            const site = siteById.get(c.site_id);
+            if (!site) return null;
+            return {
+              id: c.id,
+              site,
+              schoolId: c.school_id,
+              schoolOrderId: c.school_order_id,
+              schoolName: schoolNameById.get(c.school_id) ?? "Department",
+              number: c.number,
+              claimDate: c.claim_date,
+              dueDate: c.due_date,
+              description: c.description,
+              learnerCount: c.learner_count,
+              feedingDays: c.feeding_days,
+              ratePerLearnerDay: Number(c.rate_per_learner_day) || 4.5,
+              subtotal: Number(c.subtotal) || 0,
+              vatAmount: Number(c.vat_amount) || 0,
+              total: Number(c.total) || 0,
+              amountReceived: Number(c.amount_received) || 0,
+              status: c.status,
+              attachmentPath: c.attachment_path,
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["doeClaims"] = doeClaims.length;
+    }
+
+    const { data: journals } = await db()
+      .from("journal_entries")
+      .select("*, journal_lines(*)")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (journals?.length) {
+      accountingStore.hydrateJournals(
+        journals.map((j: any) => ({
+          id: j.id,
+          site: j.site_id ? siteById.get(j.site_id) ?? null : null,
+          number: j.number,
+          entryDate: j.entry_date,
+          memo: j.memo,
+          status: j.status,
+          lines: (j.journal_lines ?? []).map((l: any) => ({
+            accountCode: l.account_code,
+            description: l.description ?? "",
+            debit: Number(l.debit) || 0,
+            credit: Number(l.credit) || 0,
+          })),
+        })),
+      );
+      loaded["journals"] = journals.length;
     }
   } catch (error) {
     console.warn("[depot-live] hydrate failed; keeping demo seed data", error);

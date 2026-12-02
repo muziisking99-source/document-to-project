@@ -93,6 +93,8 @@ const ACCOUNTING_LINKS = [
   { label: "Accounting · Suppliers", path: "/accounting/suppliers", icon: Building2 },
   { label: "Accounting · Invoices", path: "/accounting/invoices", icon: FileText },
   { label: "Accounting · Payments", path: "/accounting/payments", icon: CreditCard },
+  { label: "Accounting · Income", path: "/accounting/income", icon: ReceiptText },
+  { label: "Accounting · Books", path: "/accounting/books", icon: FileBarChart },
   { label: "Accounting · Bank Recon", path: "/accounting/bank-recon", icon: CircleDollarSign },
   { label: "Accounting · Setup", path: "/accounting/setup", icon: Settings2 },
   { label: "Accounting · Audit", path: "/accounting/audit", icon: ShieldCheck },
@@ -111,6 +113,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/accounting/suppliers": "Accounting · Suppliers",
   "/accounting/invoices": "Accounting · Invoices",
   "/accounting/payments": "Accounting · Payments",
+  "/accounting/income": "Accounting · Income",
+  "/accounting/books": "Accounting · Books",
   "/accounting/bank-recon": "Accounting · Bank Recon",
   "/accounting/setup": "Accounting · Setup",
   "/accounting/audit": "Accounting · Audit",
@@ -543,6 +547,7 @@ export function AppShell({
                       <Link
                         key={s.id}
                         to="/admin/schools"
+                        search={{ focus: s.id } as any}
                         onClick={() => setCommandOpen(false)}
                         className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
                       >
@@ -558,6 +563,7 @@ export function AppShell({
                       <Link
                         key={p.id}
                         to="/admin/products"
+                        search={{ focus: p.id } as any}
                         onClick={() => setCommandOpen(false)}
                         className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
                       >
@@ -573,6 +579,7 @@ export function AppShell({
                       <Link
                         key={p.id}
                         to="/purchases"
+                        search={{ focus: p.id } as any}
                         onClick={() => setCommandOpen(false)}
                         className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
                       >

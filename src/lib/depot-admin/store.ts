@@ -14,6 +14,7 @@ import {
   canPostAnnouncement,
   exportAuditCsv,
 } from "@/lib/depot-admin/rules";
+import { depotId } from "@/lib/depot-live/ids";
 
 export type AdminSiteSettings = {
   code: SiteCode;
@@ -98,7 +99,7 @@ type Actor = { id: string; name: string; role: DepotRole; siteCode: SiteCode | n
 const OWNER_ID = "user-001";
 
 function uid(prefix: string) {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  return depotId(prefix);
 }
 
 function nowIso() {
@@ -289,6 +290,18 @@ class DepotAdminStore {
     };
     this.users.unshift(user);
     this.log(actor, "user_invite", user.name, input.site ?? "ALL", null, { role: user.role, site: user.site });
+    void import("@/lib/depot-live/persist").then(({ persistStaffInvite }) =>
+      persistStaffInvite({
+        id: user.id,
+        email: user.email || null,
+        phone: user.phone || null,
+        fullName: user.name,
+        role: user.role,
+        site: user.site,
+        status: "pending",
+        invitedBy: actor.id,
+      }),
+    );
     this.emit();
     return user;
   }

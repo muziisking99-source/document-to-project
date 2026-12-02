@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { AdminTabs } from "@/components/depot/admin-tabs";
@@ -32,6 +33,15 @@ export function AdminSchoolsPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(schools[0]?.id ?? null);
   const selected = schools.find((s) => s.id === selectedId) ?? null;
+  const csvRef = useRef<HTMLInputElement>(null);
+  const search = useSearch({ strict: false }) as { focus?: string };
+
+  useEffect(() => {
+    if (!search.focus) return;
+    const school = store.schools.find((s) => s.id === search.focus);
+    if (school) loadSchool(school);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.focus]);
 
   const [form, setForm] = useState({
     name: "",
@@ -101,14 +111,38 @@ export function AdminSchoolsPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <section className="glass-table overflow-hidden rounded-2xl">
-          <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
             <h2 className="text-sm font-semibold">
               {schools.length} schools · {schools.reduce((n, s) => n + s.learners, 0)} learners
             </h2>
             {canEdit && (
-              <Button type="button" size="sm" variant="outline" onClick={clearForm}>
-                Add school
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  ref={csvRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const text = await file.text();
+                      const updated = store.importLearnerCsv(actor, text);
+                      toast.success(`Updated ${updated} school learner counts`);
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : "CSV import failed");
+                    } finally {
+                      e.target.value = "";
+                    }
+                  }}
+                />
+                <Button type="button" size="sm" variant="outline" onClick={() => csvRef.current?.click()}>
+                  Import learner CSV
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={clearForm}>
+                  Add school
+                </Button>
+              </div>
             )}
           </div>
           <div className="overflow-auto">

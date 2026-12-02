@@ -23,6 +23,8 @@ import { Route as AppRoutesRouteImport } from './routes/_app/routes'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
 import { Route as AppAccountingAuditRouteImport } from './routes/_app/accounting/audit'
 import { Route as AppAccountingBankReconRouteImport } from './routes/_app/accounting/bank-recon'
+import { Route as AppAccountingBooksRouteImport } from './routes/_app/accounting/books'
+import { Route as AppAccountingIncomeRouteImport } from './routes/_app/accounting/income'
 import { Route as AppAccountingInvoicesRouteImport } from './routes/_app/accounting/invoices'
 import { Route as AppAccountingPaymentsRouteImport } from './routes/_app/accounting/payments'
 import { Route as AppAccountingSetupRouteImport } from './routes/_app/accounting/setup'
@@ -105,6 +107,16 @@ const AppAccountingAuditRoute = AppAccountingAuditRouteImport.update({
 const AppAccountingBankReconRoute = AppAccountingBankReconRouteImport.update({
   id: '/accounting/bank-recon',
   path: '/accounting/bank-recon',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountingBooksRoute = AppAccountingBooksRouteImport.update({
+  id: '/accounting/books',
+  path: '/accounting/books',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountingIncomeRoute = AppAccountingIncomeRouteImport.update({
+  id: '/accounting/income',
+  path: '/accounting/income',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAccountingInvoicesRoute = AppAccountingInvoicesRouteImport.update({
@@ -192,6 +204,8 @@ export interface FileRoutesByFullPath {
   '/stock': typeof AppStockRoute
   '/accounting/audit': typeof AppAccountingAuditRoute
   '/accounting/bank-recon': typeof AppAccountingBankReconRoute
+  '/accounting/books': typeof AppAccountingBooksRoute
+  '/accounting/income': typeof AppAccountingIncomeRoute
   '/accounting/invoices': typeof AppAccountingInvoicesRoute
   '/accounting/payments': typeof AppAccountingPaymentsRoute
   '/accounting/setup': typeof AppAccountingSetupRoute
@@ -221,6 +235,8 @@ export interface FileRoutesByTo {
   '/stock': typeof AppStockRoute
   '/accounting/audit': typeof AppAccountingAuditRoute
   '/accounting/bank-recon': typeof AppAccountingBankReconRoute
+  '/accounting/books': typeof AppAccountingBooksRoute
+  '/accounting/income': typeof AppAccountingIncomeRoute
   '/accounting/invoices': typeof AppAccountingInvoicesRoute
   '/accounting/payments': typeof AppAccountingPaymentsRoute
   '/accounting/setup': typeof AppAccountingSetupRoute
@@ -252,6 +268,8 @@ export interface FileRoutesById {
   '/_app/stock': typeof AppStockRoute
   '/_app/accounting/audit': typeof AppAccountingAuditRoute
   '/_app/accounting/bank-recon': typeof AppAccountingBankReconRoute
+  '/_app/accounting/books': typeof AppAccountingBooksRoute
+  '/_app/accounting/income': typeof AppAccountingIncomeRoute
   '/_app/accounting/invoices': typeof AppAccountingInvoicesRoute
   '/_app/accounting/payments': typeof AppAccountingPaymentsRoute
   '/_app/accounting/setup': typeof AppAccountingSetupRoute
@@ -283,6 +301,8 @@ export interface FileRouteTypes {
     | '/stock'
     | '/accounting/audit'
     | '/accounting/bank-recon'
+    | '/accounting/books'
+    | '/accounting/income'
     | '/accounting/invoices'
     | '/accounting/payments'
     | '/accounting/setup'
@@ -312,6 +332,8 @@ export interface FileRouteTypes {
     | '/stock'
     | '/accounting/audit'
     | '/accounting/bank-recon'
+    | '/accounting/books'
+    | '/accounting/income'
     | '/accounting/invoices'
     | '/accounting/payments'
     | '/accounting/setup'
@@ -342,6 +364,8 @@ export interface FileRouteTypes {
     | '/_app/stock'
     | '/_app/accounting/audit'
     | '/_app/accounting/bank-recon'
+    | '/_app/accounting/books'
+    | '/_app/accounting/income'
     | '/_app/accounting/invoices'
     | '/_app/accounting/payments'
     | '/_app/accounting/setup'
@@ -464,6 +488,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountingBankReconRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/accounting/books': {
+      id: '/_app/accounting/books'
+      path: '/accounting/books'
+      fullPath: '/accounting/books'
+      preLoaderRoute: typeof AppAccountingBooksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/accounting/income': {
+      id: '/_app/accounting/income'
+      path: '/accounting/income'
+      fullPath: '/accounting/income'
+      preLoaderRoute: typeof AppAccountingIncomeRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/accounting/invoices': {
       id: '/_app/accounting/invoices'
       path: '/accounting/invoices'
@@ -577,6 +615,8 @@ interface AppRouteChildren {
   AppStockRoute: typeof AppStockRoute
   AppAccountingAuditRoute: typeof AppAccountingAuditRoute
   AppAccountingBankReconRoute: typeof AppAccountingBankReconRoute
+  AppAccountingBooksRoute: typeof AppAccountingBooksRoute
+  AppAccountingIncomeRoute: typeof AppAccountingIncomeRoute
   AppAccountingInvoicesRoute: typeof AppAccountingInvoicesRoute
   AppAccountingPaymentsRoute: typeof AppAccountingPaymentsRoute
   AppAccountingSetupRoute: typeof AppAccountingSetupRoute
@@ -605,6 +645,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppStockRoute: AppStockRoute,
   AppAccountingAuditRoute: AppAccountingAuditRoute,
   AppAccountingBankReconRoute: AppAccountingBankReconRoute,
+  AppAccountingBooksRoute: AppAccountingBooksRoute,
+  AppAccountingIncomeRoute: AppAccountingIncomeRoute,
   AppAccountingInvoicesRoute: AppAccountingInvoicesRoute,
   AppAccountingPaymentsRoute: AppAccountingPaymentsRoute,
   AppAccountingSetupRoute: AppAccountingSetupRoute,
@@ -631,3 +673,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

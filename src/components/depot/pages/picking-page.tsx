@@ -108,11 +108,13 @@ export function PickingPage() {
     window.open(URL.createObjectURL(doc.output("blob")), "_blank");
   }
 
-  function uploadPod(file: File | null) {
+  async function uploadPod(file: File | null) {
     if (!active || !file) return;
     try {
-      store.uploadPod(actor, active.id, `pod/${active.number}/${file.name}`);
-      toast.success("POD photo attached");
+      const { uploadPickedFile } = await import("@/lib/depot-live/storage");
+      const path = await uploadPickedFile(active.site, "pods", file);
+      store.uploadPod(actor, active.id, path);
+      toast.success("POD uploaded");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "POD upload failed");
     }
