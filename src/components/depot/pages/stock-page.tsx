@@ -60,7 +60,7 @@ export function StockPage() {
         </Button>
       </section>
 
-      <section className="glass-table overflow-hidden rounded-2xl">
+      <section className="glass-table overflow-hidden rounded-xl">
         <div className="border-b border-border/70 px-4 py-3">
           <h2 className="text-sm font-semibold">Live stock by batch ({stock.length})</h2>
         </div>
@@ -94,7 +94,7 @@ export function StockPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass-table rounded-2xl p-4">
+        <section className="glass-table rounded-xl p-4">
           <h2 className="text-sm font-semibold">Stock-takes</h2>
           <ul className="mt-3 space-y-2">
             {takes.map((take) => (
@@ -172,7 +172,7 @@ export function StockPage() {
           )}
         </section>
 
-        <section className="glass-table rounded-2xl p-4">
+        <section className="glass-table rounded-xl p-4">
           <h2 className="text-sm font-semibold">Recent movements</h2>
           <div className="mt-3">
             {movements.length === 0 ? (

@@ -23,7 +23,7 @@ export function AdminSitesPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Sites</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
@@ -39,7 +39,7 @@ export function AdminSitesPage() {
         ))}
       </div>
 
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">
             {site.name} ({site.code})

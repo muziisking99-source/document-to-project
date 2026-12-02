@@ -26,7 +26,7 @@ export function AdminNotificationsPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Notifications</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
@@ -35,7 +35,7 @@ export function AdminNotificationsPage() {
       </section>
 
       {isOwner && (
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">Send alert (WhatsApp / email)</h2>
           <select
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -99,7 +99,7 @@ export function AdminNotificationsPage() {
 
       {isOwner && (
         <>
-          <section className="glass-panel space-y-3 rounded-2xl p-4">
+          <section className="glass-panel space-y-3 rounded-xl p-4">
             <h2 className="text-sm font-semibold">Default alert rules</h2>
             <label>
               <span className="depot-field-label">Near-expiry window (days)</span>
@@ -111,7 +111,7 @@ export function AdminNotificationsPage() {
             </label>
           </section>
 
-          <section className="glass-table overflow-hidden rounded-2xl">
+          <section className="glass-table overflow-hidden rounded-xl">
             <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Templates</div>
             <ul className="divide-y divide-border/60">
               {store.templates.map((t) => (
@@ -132,7 +132,7 @@ export function AdminNotificationsPage() {
         </>
       )}
 
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h2 className="text-sm font-semibold">Announcements</h2>
         <Input placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Input placeholder="Body" value={body} onChange={(e) => setBody(e.target.value)} />
@@ -167,7 +167,7 @@ export function AdminNotificationsPage() {
                 {a.title} · {a.site}
               </p>
               <p className="text-muted-foreground">
-                {a.body}  {a.postedBy}
+                {a.body} ? {a.postedBy}
               </p>
             </li>
           ))}

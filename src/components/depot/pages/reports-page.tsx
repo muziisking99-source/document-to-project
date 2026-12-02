@@ -22,7 +22,7 @@ export function ReportsPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Reports · Profitability</h1>
         <p className="text-sm text-muted-foreground">
           Cost to feed (FIFO food cost + delivery) vs Department income, per school and site. Charts are code-split.
@@ -49,18 +49,18 @@ export function ReportsPage() {
               { label: "DOE income", value: summary.departmentIncome },
               { label: "Margin", value: summary.margin },
             ].map((card) => (
-              <div key={card.label} className="glass-panel rounded-2xl p-4">
+              <div key={card.label} className="glass-panel rounded-xl p-4">
                 <p className="text-xs text-muted-foreground">{card.label}</p>
                 <p className="mt-1 text-2xl font-bold">R{card.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
               </div>
             ))}
           </section>
 
-          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading chart</p>}>
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading chart?</p>}>
             <ProfitChart rows={summary.schools.slice(0, 8)} />
           </Suspense>
 
-          <section className="glass-table overflow-hidden rounded-2xl">
+          <section className="glass-table overflow-hidden rounded-xl">
             <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Per school</div>
             <VirtualList
               items={summary.schools}
@@ -82,7 +82,7 @@ export function ReportsPage() {
         </>
       )}
 
-      <section className="glass-panel space-y-2 rounded-2xl p-4 text-sm">
+      <section className="glass-panel space-y-2 rounded-xl p-4 text-sm">
         <h2 className="font-semibold">Background jobs & cache</h2>
         <p className="text-muted-foreground">
           Products cache: {ops.cache.productsAt ?? "cold"} · Schools: {ops.cache.schoolsAt ?? "cold"} · Barcodes:{" "}

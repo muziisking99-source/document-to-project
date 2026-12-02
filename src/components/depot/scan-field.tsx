@@ -50,7 +50,7 @@ export function ScanField({
         : shown === "retrying"
           ? "Retrying…"
           : shown === "error"
-            ? "Not saved — retry scan"
+            ? "Not saved · retry scan"
             : null;
 
   return (

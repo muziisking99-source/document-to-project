@@ -1,4 +1,4 @@
-/** Lazy-loaded profitability bars (§21 code splitting). */
+/** Lazy-loaded profitability bars (·21 code splitting). */
 export function ProfitChart({
   rows,
 }: {
@@ -6,7 +6,7 @@ export function ProfitChart({
 }) {
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.margin)));
   return (
-    <section className="glass-panel rounded-2xl p-4">
+    <section className="glass-panel rounded-xl p-4">
       <h2 className="text-sm font-semibold">Margin by school</h2>
       <ul className="mt-4 space-y-3">
         {rows.map((r) => (

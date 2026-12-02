@@ -22,7 +22,7 @@ export function AccountingSetupPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Setup</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Finance may edit chart, VAT periods, match rules and budgets. No period lock toggle, payment-rule change, or FNB account edit here.
@@ -30,7 +30,7 @@ export function AccountingSetupPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">Approvals (view)</h2>
           <p className="text-sm">
             Payment dual-approval: <StatusPill tone="success" label="locked on" />
@@ -53,7 +53,7 @@ export function AccountingSetupPage() {
           </p>
         </section>
 
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">Period lock</h2>
           <ul className="space-y-2 text-sm">
             {store.periods.map((p) => (
@@ -83,7 +83,7 @@ export function AccountingSetupPage() {
         </section>
       </div>
 
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h2 className="text-sm font-semibold">Chart of accounts</h2>
         <ul className="max-h-40 space-y-1 overflow-auto text-sm">
           {store.chartOfAccounts.map((a) => (
@@ -116,12 +116,12 @@ export function AccountingSetupPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">Bank recon match rules</h2>
           <ul className="space-y-1 text-sm">
             {store.matchRules.map((r) => (
               <li key={r.id}>
-                {r.kind}: {r.pattern}  {r.note}
+                {r.kind}: {r.pattern} ? {r.note}
               </li>
             ))}
           </ul>
@@ -138,7 +138,7 @@ export function AccountingSetupPage() {
           </Button>
         </section>
 
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">Budgets</h2>
           <ul className="space-y-1 text-sm">
             {store.budgets.map((b) => (
@@ -168,7 +168,7 @@ export function AccountingSetupPage() {
         </section>
       </div>
 
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h2 className="text-sm font-semibold">VAT201</h2>
         <label>
           <span className="depot-field-label">VAT period</span>

@@ -255,17 +255,17 @@ export function AppShell({
             onClick={() => setMobileNavOpen(false)}
           />
         )}
-        <div className="flex min-h-screen gap-4 p-4 max-lg:p-2">
+        <div className="flex min-h-screen gap-3 p-3 max-lg:p-2">
           <aside
-            className={`depot-sidebar glass-panel flex shrink-0 flex-col rounded-2xl p-4 ${mobileNavOpen ? "is-open" : ""} lg:sticky lg:top-4 lg:h-[calc(100dvh-32px)]`}
+            className={`depot-sidebar glass-panel flex shrink-0 flex-col rounded-xl p-3 ${mobileNavOpen ? "is-open" : ""} lg:sticky lg:top-3 lg:h-[calc(100dvh-24px)]`}
             aria-label="Main navigation"
           >
-            <div className="flex items-center justify-between gap-2 px-2 pb-6 pt-1">
-              <Link to="/dashboard" className="flex min-w-0 items-center gap-3" aria-label="Depot dashboard">
-                <img src="/depot-icon.svg" alt="" className="h-10 w-10 shrink-0" />
+            <div className="flex items-center justify-between gap-2 px-2 pb-4 pt-1">
+              <Link to="/dashboard" className="flex min-w-0 items-center gap-2.5" aria-label="Depot dashboard">
+                <img src="/depot-icon.svg" alt="" className="h-9 w-9 shrink-0" />
                 <span className="min-w-0">
-                  <span className="block text-xl font-bold leading-5">Depot</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">Stock control</span>
+                  <span className="block text-lg font-bold tracking-tight leading-5">Depot</span>
+                  <span className="mt-0.5 block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Stock control</span>
                 </span>
               </Link>
               <Button
@@ -279,7 +279,7 @@ export function AppShell({
               </Button>
             </div>
 
-            <nav className="depot-soft-scrollbar flex-1 space-y-1 overflow-y-auto" aria-label="Depot sections">
+            <nav className="depot-soft-scrollbar flex-1 space-y-0.5 overflow-y-auto" aria-label="Depot sections">
               {visibleOperations.map((item) => {
                 const Icon = item.icon;
                 const active = isActivePath(path, item.path);
@@ -288,7 +288,7 @@ export function AppShell({
                     key={item.path}
                     to={item.path}
                     aria-current={active ? "page" : undefined}
-                    className={`depot-nav-link flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"}`}
+                    className={`depot-nav-link flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 truncate">{item.label}</span>
@@ -297,8 +297,8 @@ export function AppShell({
               })}
 
               {visibleAccounting.length > 0 && (
-                <div className={`${visibleOperations.length ? "mt-5 border-t pt-4" : ""} space-y-1 border-border/60`}>
-                  <p className="px-3 pb-2 text-[11px] font-bold uppercase text-muted-foreground">Accounting</p>
+                <div className={`${visibleOperations.length ? "mt-4 border-t pt-3" : ""} space-y-0.5 border-border/60`}>
+                  <p className="depot-section-label px-2.5 pb-1.5 !text-muted-foreground">Accounting</p>
                   {visibleAccounting.map((item) => {
                     const Icon = item.icon;
                     const active = isActivePath(path, item.path);
@@ -307,7 +307,7 @@ export function AppShell({
                         key={item.path}
                         to={item.path}
                         aria-current={active ? "page" : undefined}
-                        className={`depot-nav-link flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"}`}
+                        className={`depot-nav-link flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
                       >
                         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span className="min-w-0 truncate">{item.label.replace("Accounting · ", "")}</span>
@@ -318,12 +318,12 @@ export function AppShell({
               )}
 
               {visibleAdmin && (
-                <div className="mt-5 border-t border-border/60 pt-4">
-                  <p className="px-3 pb-2 text-[11px] font-bold uppercase text-muted-foreground">Administration</p>
+                <div className="mt-4 border-t border-border/60 pt-3">
+                  <p className="depot-section-label px-2.5 pb-1.5 !text-muted-foreground">Administration</p>
                   <Link
                     to="/admin"
                     aria-current={path.startsWith("/admin") ? "page" : undefined}
-                    className={`depot-nav-link flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${path.startsWith("/admin") ? "is-active" : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"}`}
+                    className={`depot-nav-link flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${path.startsWith("/admin") ? "is-active" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
                   >
                     <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>Admin</span>
@@ -332,14 +332,14 @@ export function AppShell({
               )}
             </nav>
 
-            <div className="mt-4 border-t border-border/60 pt-4">
-              <div className="flex min-w-0 items-center gap-3 px-2">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+            <div className="mt-3 border-t border-border/60 pt-3">
+              <div className="flex min-w-0 items-center gap-2.5 px-1.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary">
                   {initials(profile.full_name)}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{profile.full_name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{ROLE_LABELS[role]}</span>
+                  <span className="block truncate text-[13px] font-semibold">{profile.full_name}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{ROLE_LABELS[role]}</span>
                 </span>
                 <Button variant="ghost" size="icon" aria-label="Sign out" title="Sign out" onClick={signOut}>
                   <LogOut />
@@ -348,9 +348,9 @@ export function AppShell({
             </div>
           </aside>
 
-          <div className="depot-main flex min-h-[calc(100dvh-32px)] flex-col gap-4 max-lg:min-h-[calc(100dvh-16px)]">
-            <header className="glass-panel flex min-h-[76px] flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 lg:px-6">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="depot-main flex min-h-[calc(100dvh-24px)] flex-col gap-3 max-lg:min-h-[calc(100dvh-16px)]">
+            <header className="glass-panel flex min-h-[64px] flex-wrap items-center justify-between gap-3 rounded-xl px-3 py-2.5 lg:px-4">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -361,14 +361,14 @@ export function AppShell({
                   <Menu />
                 </Button>
                 <div className="min-w-0">
-                  <h1 className="truncate text-lg font-bold leading-6">{pageTitle}</h1>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Eastern Cape · Example data</p>
+                  <h1 className="truncate text-base font-bold tracking-tight leading-5">{pageTitle}</h1>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">Eastern Cape · Example data</p>
                 </div>
               </div>
 
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
                 <Select value={siteScope} onValueChange={(value) => setSiteScope(value as SiteScope)} disabled={switchLocked}>
-                  <SelectTrigger aria-label="Selected warehouse" className="h-10 w-full min-w-[170px] bg-background/45 sm:w-[190px]">
+                  <SelectTrigger aria-label="Selected warehouse" className="h-9 w-full min-w-[160px] bg-muted/60 sm:w-[180px]">
                     <Building2 className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <SelectValue />
                   </SelectTrigger>
@@ -380,15 +380,15 @@ export function AppShell({
                     ))}
                   </SelectContent>
                 </Select>
-                <div className="relative hidden w-[220px] md:block">
+                <div className="relative hidden w-[210px] md:block">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                   <Input
                     value={searchTerm}
                     onChange={(event) => setSearchTerm(event.target.value)}
                     onFocus={() => setCommandOpen(true)}
-                    placeholder="Search users, schools, POs"
+                    placeholder="Search schools, POs…"
                     aria-label="Search users, schools, and purchase orders"
-                    className="h-10 bg-background/45 pl-9"
+                    className="h-9 bg-muted/60 pl-9"
                   />
                 </div>
                 <span className="hidden whitespace-nowrap px-2 text-sm font-medium text-muted-foreground xl:block">{displayDate()}</span>
@@ -503,7 +503,7 @@ export function AppShell({
         {commandOpen && (
           <div className="depot-command-overlay" role="presentation" onClick={() => setCommandOpen(false)}>
             <section
-              className="depot-command-dialog glass-panel rounded-2xl p-4"
+              className="depot-command-dialog glass-panel rounded-xl p-4"
               role="dialog"
               aria-modal="true"
               aria-labelledby="depot-command-title"

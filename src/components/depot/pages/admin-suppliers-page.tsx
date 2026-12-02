@@ -28,7 +28,7 @@ export function AdminSuppliersPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Suppliers</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
@@ -37,7 +37,7 @@ export function AdminSuppliersPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass-table overflow-hidden rounded-2xl">
+        <section className="glass-table overflow-hidden rounded-xl">
           <ul className="divide-y divide-border/60">
             {store.suppliers.map((s) => (
               <li key={s.id}>
@@ -50,7 +50,7 @@ export function AdminSuppliersPage() {
                 >
                   <span>
                     <span className="block font-medium">{s.name}</span>
-                    <span className="text-muted-foreground">VAT {s.vatNumber || ""}</span>
+                    <span className="text-muted-foreground">VAT {s.vatNumber || "?"}</span>
                   </span>
                   <StatusPill tone={s.status === "active" ? "success" : "muted"} label={s.status} />
                 </button>
@@ -59,7 +59,7 @@ export function AdminSuppliersPage() {
           </ul>
         </section>
 
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           {selected && (
             <>
               <h2 className="text-sm font-semibold">{selected.name}</h2>
@@ -74,8 +74,8 @@ export function AdminSuppliersPage() {
                     {selected.pendingBank.newAccountName} · {selected.pendingBank.newAccountNumber}
                   </p>
                   <p className="text-muted-foreground">
-                    Owner: {selected.pendingBank.ownerApprovedBy ?? ""} · Finance:{" "}
-                    {selected.pendingBank.financeApprovedBy ?? ""}
+                    Owner: {selected.pendingBank.ownerApprovedBy ?? "?"} · Finance:{" "}
+                    {selected.pendingBank.financeApprovedBy ?? "?"}
                   </p>
                   {isOwner && selected.pendingBank.status === "pending" && (
                     <Button
@@ -108,7 +108,7 @@ export function AdminSuppliersPage() {
                     onClick={() => {
                       try {
                         store.proposeBankChange(actor, selected.id, bank);
-                        toast.success("Pending change saved  old details stay in force");
+                        toast.success("Pending change saved ? old details stay in force");
                         setBank({ bankName: "", branchCode: "", accountNumber: "", accountName: "" });
                       } catch (error) {
                         toast.error(error instanceof Error ? error.message : "Failed");

@@ -21,7 +21,7 @@ export function AdminAccountingPage() {
   if (!isOwner) {
     return (
       <div className="depot-stagger space-y-4">
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h1 className="text-lg font-semibold">Admin · Accounting setup</h1>
           <AdminTabs />
           <p className="text-sm text-muted-foreground">Only the Owner uses this Admin tab. Site Admins have no accounting setup access.</p>
@@ -32,7 +32,7 @@ export function AdminAccountingPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Accounting setup</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
@@ -41,7 +41,7 @@ export function AdminAccountingPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">FNB account (shared)</h2>
           <Input value={fnb.accountName} onChange={(e) => setFnb({ ...fnb, accountName: e.target.value })} placeholder="Account name" />
           <Input value={fnb.accountNumber} onChange={(e) => setFnb({ ...fnb, accountNumber: e.target.value })} placeholder="Account number" />
@@ -57,7 +57,7 @@ export function AdminAccountingPage() {
           </Button>
         </section>
 
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">Approvals</h2>
           <p className="text-sm">
             Payment dual-approval: <StatusPill tone="success" label="locked on" />
@@ -105,7 +105,7 @@ export function AdminAccountingPage() {
           </div>
         </section>
 
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">Period lock</h2>
           <ul className="space-y-2 text-sm">
             {store.periods.map((p) => (
@@ -150,7 +150,7 @@ export function AdminAccountingPage() {
           </div>
         </section>
 
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">Chart of accounts</h2>
           <ul className="max-h-48 space-y-1 overflow-auto text-sm">
             {store.chartOfAccounts.map((a) => (
@@ -165,7 +165,7 @@ export function AdminAccountingPage() {
         </section>
       </div>
 
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h2 className="text-sm font-semibold">Budgets & match rules</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <ul className="space-y-1 text-sm">
@@ -178,7 +178,7 @@ export function AdminAccountingPage() {
           <ul className="space-y-1 text-sm">
             {store.matchRules.map((r) => (
               <li key={r.id}>
-                {r.kind}: {r.pattern}  {r.note}
+                {r.kind}: {r.pattern} ? {r.note}
               </li>
             ))}
           </ul>

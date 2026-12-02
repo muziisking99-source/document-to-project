@@ -65,7 +65,7 @@ export function ReceivingPage() {
       return;
     }
     if (expiryCheck.level === "expired" && !allowExpired) {
-      toast.error(expiryCheck.message ?? "Expired  supervisor override required");
+      toast.error(expiryCheck.message ?? "Expired ? supervisor override required");
       return;
     }
     if (expiryCheck.level === "near") {
@@ -81,7 +81,7 @@ export function ReceivingPage() {
         return;
       }
       if (result.unknown) {
-        toast.error("Unknown barcode  sent to unmapped queue");
+        toast.error("Unknown barcode ? sent to unmapped queue");
         return;
       }
       toast.success("Line updated");
@@ -114,7 +114,7 @@ export function ReceivingPage() {
 
   return (
     <div className="depot-stagger space-y-4 pb-24">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-[220px] flex-1">
             <span className="depot-field-label">Supplier</span>
@@ -141,7 +141,7 @@ export function ReceivingPage() {
             {expiryCheck.level === "expired" && (role === "owner" || role === "site_admin" || role === "supervisor") && (
               <label className="mt-2 flex items-center gap-2">
                 <input type="checkbox" checked={allowExpired} onChange={(e) => setAllowExpired(e.target.checked)} />
-                Supervisor override  allow expired receive
+                Supervisor override ? allow expired receive
               </label>
             )}
           </div>
@@ -152,7 +152,7 @@ export function ReceivingPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <section key={active?.id ?? "no-grn"} className="glass-panel depot-panel-in rounded-2xl p-4">
+        <section key={active?.id ?? "no-grn"} className="glass-panel depot-panel-in rounded-xl p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div>
               <h2 className="font-semibold">{active ? active.number : "No active GRN"}</h2>
@@ -208,7 +208,7 @@ export function ReceivingPage() {
         </section>
 
         <section className="space-y-4">
-          <div className="glass-table rounded-2xl p-4">
+          <div className="glass-table rounded-xl p-4">
             <h3 className="text-sm font-semibold">Sessions</h3>
             <ul className="mt-3 space-y-2">
               {sessions.map((s) => (
@@ -225,7 +225,7 @@ export function ReceivingPage() {
             </ul>
           </div>
 
-          <div className="glass-table rounded-2xl p-4">
+          <div className="glass-table rounded-xl p-4">
             <h3 className="text-sm font-semibold">Unmapped barcodes</h3>
             {unmapped.length === 0 ? (
               <p className="mt-3 text-sm text-muted-foreground">No unmapped codes for this site.</p>

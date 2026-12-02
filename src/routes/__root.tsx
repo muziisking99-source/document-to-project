@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Depot | School food stock control" },
       { name: "description", content: "Warehouse stock control for school-food deliveries." },
-      { name: "theme-color", content: "#e8ebf2" },
+      { name: "theme-color", content: "#F8FAFC" },
       { name: "author", content: "Depot" },
       { property: "og:title", content: "Depot | School food stock control" },
       { property: "og:description", content: "Warehouse stock control for school-food deliveries." },
@@ -98,7 +98,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap",
       },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/depot-icon.svg", type: "image/svg+xml" },

@@ -37,7 +37,7 @@ export function LoginPage({ reason }: { reason?: string }) {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setIsLoading(false);
     if (error) {
-      setErrorMessage("We couldn’t sign you in. Check your email and password.");
+      setErrorMessage("We couldn't sign you in. Check your email and password.");
       return;
     }
     await navigate({ to: "/dashboard" });
@@ -59,35 +59,35 @@ export function LoginPage({ reason }: { reason?: string }) {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-8">
+    <main className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-4 py-8">
       <div className="depot-backdrop" aria-hidden="true" />
-      <section className="glass-panel depot-page-in w-full max-w-[440px] rounded-2xl p-6 sm:p-8">
+      <section className="glass-panel depot-page-in w-full max-w-[420px] rounded-xl p-6 sm:p-7">
         <div className="flex items-center gap-3">
-          <img src="/depot-icon.svg" alt="" className="h-12 w-12" />
+          <img src="/depot-icon.svg" alt="" className="h-11 w-11" />
           <div>
-            <p className="text-2xl font-bold leading-7">Depot</p>
-            <p className="mt-1 text-sm text-muted-foreground">School food stock control</p>
+            <p className="text-xl font-bold tracking-tight leading-6">Depot</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">School food stock control</p>
           </div>
         </div>
 
-        <div className="mt-8">
-          <p className="text-xs font-bold uppercase text-primary">Eastern Cape warehouses</p>
-          <h1 className="mt-2 text-2xl font-bold">Sign in to Depot</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Use your invited staff account to continue.</p>
+        <div className="mt-7">
+          <p className="depot-section-label">Eastern Cape warehouses</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight">Sign in to Depot</h1>
+          <p className="mt-1.5 text-[13px] text-muted-foreground">Use your invited staff account to continue.</p>
         </div>
 
         {reason === "access" && (
-          <div className="mt-5 rounded-lg border border-depot-warning/30 bg-depot-warning-soft p-3 text-sm text-depot-warning" role="status">
+          <div className="mt-5 rounded-lg border border-depot-warning/30 bg-depot-warning-soft p-3 text-[13px] text-depot-warning" role="status">
             This account is not active for Depot. Contact your Depot owner for access.
           </div>
         )}
         {reason === "signed-out" && (
-          <div className="mt-5 rounded-lg border border-border bg-background/55 p-3 text-sm text-muted-foreground" role="status">
+          <div className="mt-5 rounded-lg border border-border bg-muted/50 p-3 text-[13px] text-muted-foreground" role="status">
             Sign in to view your warehouse workspace.
           </div>
         )}
 
-        <form className="mt-6 space-y-4" onSubmit={handleEmailSignIn}>
+        <form className="mt-6 space-y-3.5" onSubmit={handleEmailSignIn}>
           <label className="block">
             <span className="depot-field-label">Email address</span>
             <Input
@@ -110,24 +110,24 @@ export function LoginPage({ reason }: { reason?: string }) {
               placeholder="Enter your password"
             />
           </label>
-          {errorMessage && <p className="text-sm text-destructive" role="alert">{errorMessage}</p>}
-          <Button type="submit" className="h-11 w-full" disabled={isLoading}>
+          {errorMessage && <p className="text-[13px] text-destructive" role="alert">{errorMessage}</p>}
+          <Button type="submit" className="h-10 w-full" disabled={isLoading}>
             <KeyRound className="h-4 w-4" aria-hidden="true" />
             {isLoading ? "Signing in…" : "Sign in"}
           </Button>
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+        <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wide text-muted-foreground">
           <span className="h-px flex-1 bg-border" />
           <span>or continue with</span>
           <span className="h-px flex-1 bg-border" />
         </div>
 
-        <div className="grid gap-3">
+        <div className="grid gap-2.5">
           <Button
             type="button"
             variant="outline"
-            className="depot-provider-google h-11 w-full"
+            className="depot-provider-google h-10 w-full"
             disabled={isLoading}
             onClick={() => void handleSocialSignIn("google")}
           >
@@ -142,7 +142,7 @@ export function LoginPage({ reason }: { reason?: string }) {
           <Button
             type="button"
             variant="outline"
-            className="h-11 w-full"
+            className="h-10 w-full"
             disabled={isLoading}
             onClick={() => void handleSocialSignIn("lovable")}
           >
@@ -152,28 +152,28 @@ export function LoginPage({ reason }: { reason?: string }) {
         </div>
 
         <div className="mt-6 border-t border-border/60 pt-4">
-          <p className="text-center text-xs font-bold uppercase text-muted-foreground">Demo warehouse access</p>
-          <p className="mt-1 text-center text-sm text-muted-foreground">
-            Use while live profiles are being seeded (Phase 1).
+          <p className="text-center text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Demo warehouse access</p>
+          <p className="mt-1 text-center text-[13px] text-muted-foreground">
+            Use while live profiles are being seeded.
           </p>
-          <div className="mt-3 grid gap-2">
+          <div className="mt-3 grid gap-1.5">
             {demoUsers.map((user) => (
               <Button
                 key={user.id}
                 type="button"
                 variant="secondary"
-                className="h-10 w-full justify-between text-left"
+                className="h-9 w-full justify-between px-3 text-left"
                 disabled={isLoading}
                 onClick={() => void handleDemoSignIn(user.id)}
               >
-                <span>{user.name}</span>
-                <span className="text-xs text-muted-foreground">{user.role.replace("_", " ")}</span>
+                <span className="truncate text-[13px]">{user.name}</span>
+                <span className="shrink-0 text-[11px] capitalize text-muted-foreground">{user.role.replace("_", " ")}</span>
               </Button>
             ))}
           </div>
         </div>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+        <p className="mt-5 text-center text-[13px] text-muted-foreground">
           Need access? Ask the Depot owner to invite you.
         </p>
       </section>

@@ -27,7 +27,7 @@ export function CommentThread({
   const [editBody, setEditBody] = useState("");
 
   return (
-    <section className="glass-panel space-y-3 rounded-2xl p-4">
+    <section className="glass-panel space-y-3 rounded-xl p-4">
       <h3 className="text-sm font-semibold">Comments</h3>
       <p className="text-xs text-muted-foreground">Use @FirstName to mention a colleague. Comments cannot be deleted.</p>
       <ul className="space-y-3">
@@ -100,7 +100,7 @@ export function CommentThread({
       <div className="flex flex-wrap gap-2">
         <Input
           className="min-w-[12rem] flex-1"
-          placeholder="Write a comment… @Name to mention"
+          placeholder="Write a comment· @Name to mention"
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />

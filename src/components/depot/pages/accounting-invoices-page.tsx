@@ -27,14 +27,14 @@ export function AccountingInvoicesPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Invoices</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Three-way match: PO / GRN / invoice. Payable only when matched or exception approved.
         </p>
       </section>
 
-      <section className="glass-panel rounded-2xl p-4 space-y-3">
+      <section className="glass-panel rounded-xl p-4 space-y-3">
         <h2 className="text-sm font-semibold">Capture supplier invoice</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <label>
@@ -137,7 +137,7 @@ export function AccountingInvoicesPage() {
         </Button>
       </section>
 
-      <section className="glass-table rounded-2xl overflow-hidden">
+      <section className="glass-table rounded-xl overflow-hidden">
         <div className="border-b border-border/70 px-4 py-3">
           <h2 className="text-sm font-semibold">Invoices</h2>
         </div>
@@ -173,7 +173,7 @@ export function AccountingInvoicesPage() {
                     onClick={() => {
                       try {
                         store.approveInvoiceException(actor, inv.id);
-                        toast.success("Exception approved  invoice payable");
+                        toast.success("Exception approved ? invoice payable");
                       } catch (error) {
                         toast.error(error instanceof Error ? error.message : "Approval failed");
                       }

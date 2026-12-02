@@ -39,16 +39,16 @@ export function AdminUsersPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Users & roles</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
-          Users are never deleted  disable and re-enable only. The Owner account cannot be disabled.
+          Users are never deleted ? disable and re-enable only. The Owner account cannot be disabled.
         </p>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <section className="glass-table overflow-hidden rounded-2xl">
+        <section className="glass-table overflow-hidden rounded-xl">
           <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Staff</div>
           <ul className="divide-y divide-border/60">
             {users.map((u) => (
@@ -76,7 +76,7 @@ export function AdminUsersPage() {
           </ul>
         </section>
 
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           {selected ? (
             <>
               <h2 className="text-sm font-semibold">{selected.name}</h2>

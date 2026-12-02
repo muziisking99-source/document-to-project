@@ -93,7 +93,7 @@ export function AdminAuditPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Audit log & data</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
@@ -123,9 +123,9 @@ export function AdminAuditPage() {
         </div>
       </section>
 
-      <section className="glass-panel space-y-2 rounded-2xl p-4 text-sm">
+      <section className="glass-panel space-y-2 rounded-xl p-4 text-sm">
         <h2 className="font-semibold">Backup status</h2>
-        <p>Last success: {admin.backup.lastSuccessAt ? new Date(admin.backup.lastSuccessAt).toLocaleString() : ""}</p>
+        <p>Last success: {admin.backup.lastSuccessAt ? new Date(admin.backup.lastSuccessAt).toLocaleString() : "?"}</p>
         <p>
           Last failure:{" "}
           {admin.backup.lastFailureAt
@@ -134,7 +134,7 @@ export function AdminAuditPage() {
         </p>
       </section>
 
-      <section className="glass-table overflow-hidden rounded-2xl">
+      <section className="glass-table overflow-hidden rounded-xl">
         <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">CSV import results</div>
         <ul className="divide-y divide-border/60">
           {admin.importResults.map((r) => (
@@ -153,7 +153,7 @@ export function AdminAuditPage() {
         </ul>
       </section>
 
-      <section className="glass-table overflow-hidden rounded-2xl">
+      <section className="glass-table overflow-hidden rounded-xl">
         <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Audit entries ({rows.length})</div>
         <VirtualList
           items={rows}

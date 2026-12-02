@@ -37,7 +37,7 @@ export function AdminOverviewPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Overview</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
@@ -51,7 +51,7 @@ export function AdminOverviewPage() {
           const schools = warehouse.schools.filter((s) => s.site === code && s.status === "active").length;
           const products = warehouse.products.filter((p) => !p.disabledAtSite[code]).length;
           return (
-            <section key={code} className="glass-panel rounded-2xl p-4">
+            <section key={code} className="glass-panel rounded-xl p-4">
               <h2 className="text-sm font-semibold">{SITE_NAMES[code]}</h2>
               <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
                 <div>
@@ -73,19 +73,19 @@ export function AdminOverviewPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Link to="/admin/products" className="glass-panel block rounded-2xl p-4 transition-colors hover:bg-accent/40">
+        <Link to="/admin/products" className="glass-panel block rounded-xl p-4 transition-colors hover:bg-accent/40">
           <p className="text-xs font-bold uppercase text-muted-foreground">Unmapped codes</p>
           <p className="mt-1 text-3xl font-bold">{unmapped.length}</p>
           <p className="text-sm text-muted-foreground">In the receiving queue</p>
         </Link>
-        <Link to="/admin/users" className="glass-panel block rounded-2xl p-4 transition-colors hover:bg-accent/40">
+        <Link to="/admin/users" className="glass-panel block rounded-xl p-4 transition-colors hover:bg-accent/40">
           <p className="text-xs font-bold uppercase text-muted-foreground">Pending invites</p>
           <p className="mt-1 text-3xl font-bold">{invites.length}</p>
           <p className="text-sm text-muted-foreground">Not yet accepted</p>
         </Link>
       </div>
 
-      <section className="glass-table overflow-hidden rounded-2xl">
+      <section className="glass-table overflow-hidden rounded-xl">
         <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Unmapped barcodes</div>
         <ul className="divide-y divide-border/60">
           {unmapped.map((u) => (
@@ -107,7 +107,7 @@ export function AdminOverviewPage() {
         </ul>
       </section>
 
-      <section className="glass-table overflow-hidden rounded-2xl">
+      <section className="glass-table overflow-hidden rounded-xl">
         <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Pending invites</div>
         <ul className="divide-y divide-border/60">
           {invites.map((u) => (
@@ -127,7 +127,7 @@ export function AdminOverviewPage() {
         </ul>
       </section>
 
-      <section className="glass-table overflow-hidden rounded-2xl">
+      <section className="glass-table overflow-hidden rounded-xl">
         <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
           <h2 className="text-sm font-semibold">Recent admin changes</h2>
           <Link to="/admin/audit" className="text-sm font-semibold text-primary">

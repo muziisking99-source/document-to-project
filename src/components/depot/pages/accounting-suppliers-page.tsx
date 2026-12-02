@@ -23,7 +23,7 @@ export function AccountingSuppliersPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Suppliers</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Finance works here (not Admin). Bank-detail changes need Owner + Finance dual approval; payments keep old details until both approve.
@@ -31,7 +31,7 @@ export function AccountingSuppliersPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass-table rounded-2xl p-4">
+        <section className="glass-table rounded-xl p-4">
           <h2 className="text-sm font-semibold">Suppliers</h2>
           <ul className="mt-3 space-y-2">
             {store.suppliers.map((s) => (
@@ -64,7 +64,7 @@ export function AccountingSuppliersPage() {
           </ul>
         </section>
 
-        <section className="glass-panel rounded-2xl p-4">
+        <section className="glass-panel rounded-xl p-4">
           {!selected ? (
             <p className="text-sm text-muted-foreground">Select a supplier.</p>
           ) : (

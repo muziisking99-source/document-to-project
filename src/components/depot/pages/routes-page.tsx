@@ -21,7 +21,7 @@ export function RoutesPage() {
   function printSheet(html: string) {
     const w = window.open("", "_blank", "noopener,noreferrer,width=900,height=700");
     if (!w) {
-      toast.error("Pop-up blocked  allow pop-ups to print");
+      toast.error("Pop-up blocked ? allow pop-ups to print");
       return;
     }
     w.document.write(html);
@@ -32,7 +32,7 @@ export function RoutesPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Delivery routes</h1>
         <p className="text-sm text-muted-foreground">
           Group today's schools by area into drop order and print a driver route sheet.
@@ -60,7 +60,7 @@ export function RoutesPage() {
       </section>
 
       {plans.map((plan) => (
-        <section key={plan.id} className="glass-table overflow-hidden rounded-2xl">
+        <section key={plan.id} className="glass-table overflow-hidden rounded-xl">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
             <h2 className="text-sm font-semibold">
               {plan.site} · {plan.date} · {plan.stops.length} stops
@@ -86,7 +86,7 @@ export function RoutesPage() {
       ))}
 
       {plans.length === 0 && (
-        <p className="glass-panel rounded-2xl p-6 text-sm text-muted-foreground">No routes planned yet for this warehouse.</p>
+        <p className="glass-panel rounded-xl p-6 text-sm text-muted-foreground">No routes planned yet for this warehouse.</p>
       )}
     </div>
   );

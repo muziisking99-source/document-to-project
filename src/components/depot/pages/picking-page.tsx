@@ -126,7 +126,7 @@ export function PickingPage() {
 
   return (
     <div className="depot-stagger space-y-4 pb-24">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <div className="flex flex-wrap items-end gap-3">
           <label>
             <span className="depot-field-label">Period start</span>
@@ -141,12 +141,12 @@ export function PickingPage() {
           </Button>
         </div>
         <p className="mt-3 text-sm text-muted-foreground">
-          Qty = learners × ration × feeding days (holidays excluded), rounded up to pack size. Stock falls only on dispatch.
+          Qty = learners · ration · feeding days (holidays excluded), rounded up to pack size. Stock falls only on dispatch.
         </p>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
-        <section className="glass-table rounded-2xl p-4">
+        <section className="glass-table rounded-xl p-4">
           <h2 className="text-sm font-semibold">Orders</h2>
           <ul className="mt-3 max-h-[420px] space-y-2 overflow-auto">
             {orders.map((order) => (
@@ -179,7 +179,7 @@ export function PickingPage() {
           </ul>
         </section>
 
-        <section key={active?.id ?? "no-order"} className="glass-panel depot-panel-in rounded-2xl p-4">
+        <section key={active?.id ?? "no-order"} className="glass-panel depot-panel-in rounded-xl p-4">
           {!active ? (
             <p className="text-sm text-muted-foreground">Select or generate an order to pick.</p>
           ) : (
@@ -242,7 +242,7 @@ export function PickingPage() {
                         </p>
                       </div>
                       <p className="text-muted-foreground">
-                        FIFO batch {batch?.batchCode ?? ""} · exp {batch?.expiryDate ?? ""}
+                        FIFO batch {batch?.batchCode ?? "?"} · exp {batch?.expiryDate ?? "?"}
                       </p>
                       {line.qtyChangeReason && (
                         <p className="mt-1 text-depot-warning">Changed: {line.qtyChangeReason}</p>
@@ -319,7 +319,7 @@ export function PickingPage() {
                       onClick={() => {
                         try {
                           store.completeDispatch(actor, active.id);
-                          toast.success("Dispatched  stock reduced");
+                          toast.success("Dispatched ? stock reduced");
                         } catch (error) {
                           toast.error(error instanceof Error ? error.message : "Dispatch failed");
                         }
@@ -366,7 +366,7 @@ export function PickingPage() {
 
       {active && <CommentThread recordType="order" recordId={active.id} site={active.site} />}
 
-      <section className="glass-table rounded-2xl p-4">
+      <section className="glass-table rounded-xl p-4">
         <h2 className="text-sm font-semibold">Back-orders</h2>
         {store.backOrders.filter((b) => siteScope === "ALL" || b.site === siteScope).length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">No back-orders.</p>

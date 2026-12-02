@@ -4,13 +4,13 @@ export function AccountingAuditPage() {
   const store = useAccountingStore();
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Audit</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Read-only accounting trail for both sites (suppliers, bank changes, invoices, payments, recon, VAT, locks).
         </p>
       </section>
-      <section className="glass-table rounded-2xl overflow-hidden">
+      <section className="glass-table rounded-xl overflow-hidden">
         <ul className="divide-y divide-border/60">
           {store.audit.map((row) => (
             <li key={row.id} className="px-4 py-3 text-sm">

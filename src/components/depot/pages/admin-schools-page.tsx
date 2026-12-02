@@ -102,7 +102,7 @@ export function AdminSchoolsPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Schools</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
@@ -111,7 +111,7 @@ export function AdminSchoolsPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <section className="glass-table overflow-hidden rounded-2xl">
+        <section className="glass-table overflow-hidden rounded-xl">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
             <h2 className="text-sm font-semibold">
               {schools.length} schools · {schools.reduce((n, s) => n + s.learners, 0)} learners
@@ -177,7 +177,7 @@ export function AdminSchoolsPage() {
           />
         </section>
 
-        <section key={selectedId ?? "new-school"} className="glass-panel depot-panel-in rounded-2xl p-4">
+        <section key={selectedId ?? "new-school"} className="glass-panel depot-panel-in rounded-xl p-4">
           <h2 className="text-sm font-semibold">{selectedId ? "Edit school" : "Add school"}</h2>
           {!canEdit ? (
             <p className="mt-3 text-sm text-muted-foreground">You can view schools, but only Owner / Site Admin can edit.</p>

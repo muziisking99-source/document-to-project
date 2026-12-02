@@ -21,14 +21,14 @@ export function AccountingBankReconPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <h1 className="text-lg font-semibold">Bank Recon · FNB</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Import FNB statement CSV, auto-suggest matches to payment runs, then confirm.
         </p>
       </section>
 
-      <section className="glass-panel rounded-2xl p-4 space-y-3">
+      <section className="glass-panel rounded-xl p-4 space-y-3">
         <label className="block">
           <span className="depot-field-label">CSV (Date,Description,Amount,Reference)</span>
           <textarea
@@ -68,7 +68,7 @@ export function AccountingBankReconPage() {
         </div>
       </section>
 
-      <section className="glass-table rounded-2xl overflow-hidden">
+      <section className="glass-table rounded-xl overflow-hidden">
         <div className="border-b border-border/70 px-4 py-3">
           <h2 className="text-sm font-semibold">Statement lines</h2>
         </div>
@@ -80,7 +80,7 @@ export function AccountingBankReconPage() {
                   {line.txnDate} · {line.description} · R{line.amount.toFixed(2)}
                 </p>
                 <p className="text-muted-foreground">
-                  {line.reference || ""}
+                  {line.reference || "?"}
                   {line.suggestedPaymentRunId ? ` · suggested ${line.suggestedPaymentRunId}` : ""}
                 </p>
               </div>

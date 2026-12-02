@@ -43,14 +43,14 @@ export function ExpensesPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <h1 className="text-lg font-semibold">Expenses</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Capture warehouse expenses with VAT and supporting documents. Period locks apply.
         </p>
       </section>
 
-      <section className="glass-panel grid gap-3 rounded-2xl p-4 md:grid-cols-2">
+      <section className="glass-panel grid gap-3 rounded-xl p-4 md:grid-cols-2">
         <label className="space-y-1 text-sm">
           <span className="depot-field-label">Date</span>
           <Input type="date" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} />
@@ -120,7 +120,7 @@ export function ExpensesPage() {
         </div>
       </section>
 
-      <section className="glass-table overflow-hidden rounded-2xl">
+      <section className="glass-table overflow-hidden rounded-xl">
         <div className="border-b border-border/70 px-4 py-3">
           <h2 className="text-sm font-semibold">Expense register</h2>
         </div>

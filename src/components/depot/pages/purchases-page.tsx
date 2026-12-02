@@ -27,14 +27,14 @@ export function PurchasesPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <h1 className="text-lg font-semibold">Purchases & Suppliers</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Warehouse POs with named approvers. Supplier bank dual-approval lives under Accounting for Finance.
         </p>
       </section>
 
-      <section className="glass-panel rounded-2xl p-4 space-y-3">
+      <section className="glass-panel rounded-xl p-4 space-y-3">
         <h2 className="text-sm font-semibold">New PO · {site}</h2>
         <div className="flex flex-wrap gap-3">
           <label>
@@ -79,11 +79,11 @@ export function PurchasesPage() {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Reorder suggestions create a pending PO from stock vs demand  they never auto-approve.
+          Reorder suggestions create a pending PO from stock vs demand ? they never auto-approve.
         </p>
       </section>
 
-      <section className="glass-table rounded-2xl overflow-hidden">
+      <section className="glass-table rounded-xl overflow-hidden">
         <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Purchase orders</div>
         <ul className="divide-y divide-border/60">
           {orders.map((po) => (
@@ -94,7 +94,7 @@ export function PurchasesPage() {
                   {po.requireTwo ? " · two approvers" : ""}
                 </p>
                 <p className="text-muted-foreground">
-                  Approvers: {po.approver1Id ?? ""} / {po.approver2Id ?? ""}
+                  Approvers: {po.approver1Id ?? "?"} / {po.approver2Id ?? "?"}
                 </p>
               </div>
               <div className="flex items-center gap-2">

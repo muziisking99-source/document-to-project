@@ -38,7 +38,7 @@ export function AdminProductsPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Products & barcodes</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
@@ -47,7 +47,7 @@ export function AdminProductsPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <section className="glass-table overflow-hidden rounded-2xl">
+        <section className="glass-table overflow-hidden rounded-xl">
           <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">
             Catalogue ({warehouse.products.length})
           </div>
@@ -75,7 +75,7 @@ export function AdminProductsPage() {
           />
         </section>
 
-        <section key={selected?.id ?? "no-product"} className="glass-panel depot-panel-in space-y-3 rounded-2xl p-4">
+        <section key={selected?.id ?? "no-product"} className="glass-panel depot-panel-in space-y-3 rounded-xl p-4">
           {selected ? (
             <>
               <h2 className="text-sm font-semibold">{selected.name}</h2>
@@ -135,7 +135,7 @@ export function AdminProductsPage() {
         </section>
       </div>
 
-      <section className="glass-table overflow-hidden rounded-2xl">
+      <section className="glass-table overflow-hidden rounded-xl">
         <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Unmapped barcode queue</div>
         <ul className="divide-y divide-border/60">
           {unmapped.map((u) => (
@@ -169,7 +169,7 @@ export function AdminProductsPage() {
       {selected && <CommentThread recordType="product" recordId={selected.id} site={null} />}
 
       {isOwner && (
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h2 className="text-sm font-semibold">Import tender CSV</h2>
           <textarea
             className="min-h-24 w-full rounded-md border border-input bg-background p-3 font-mono text-sm"

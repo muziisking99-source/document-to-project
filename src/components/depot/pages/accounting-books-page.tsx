@@ -22,14 +22,14 @@ export function AccountingBooksPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel rounded-xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Books</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Manual journals, creditor ageing, and supplier statements. Remittances print from Payments.
         </p>
       </section>
 
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h2 className="text-sm font-semibold">Post journal</h2>
         <div className="grid gap-2 md:grid-cols-2">
           <Input value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="Memo" />
@@ -82,7 +82,7 @@ export function AccountingBooksPage() {
         </ul>
       </section>
 
-      <section className="glass-table overflow-hidden rounded-2xl">
+      <section className="glass-table overflow-hidden rounded-xl">
         <div className="border-b border-border/70 px-4 py-3">
           <h2 className="text-sm font-semibold">Creditor ageing</h2>
         </div>
@@ -92,8 +92,8 @@ export function AccountingBooksPage() {
               <tr className="border-b border-border/70 text-xs uppercase text-muted-foreground">
                 <th className="px-4 py-3">Supplier</th>
                 <th className="px-4 py-3">Current</th>
-                <th className="px-4 py-3">3160</th>
-                <th className="px-4 py-3">6190</th>
+                <th className="px-4 py-3">31?60</th>
+                <th className="px-4 py-3">61?90</th>
                 <th className="px-4 py-3">90+</th>
                 <th className="px-4 py-3">Total</th>
               </tr>
@@ -121,7 +121,7 @@ export function AccountingBooksPage() {
         </div>
       </section>
 
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h2 className="text-sm font-semibold">Supplier statement</h2>
         <select
           className="flex h-10 w-full max-w-md rounded-md border border-input bg-background px-3 text-sm"

@@ -16,7 +16,7 @@ export function AdminBrandingPage() {
   if (session.role !== "owner") {
     return (
       <div className="depot-stagger space-y-4">
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section className="glass-panel space-y-3 rounded-xl p-4">
           <h1 className="text-lg font-semibold">Admin · Documents & branding</h1>
           <AdminTabs />
           <p className="text-sm text-muted-foreground">Only the Owner can change branding and numbering.</p>
@@ -27,7 +27,7 @@ export function AdminBrandingPage() {
 
   return (
     <div className="depot-stagger space-y-4">
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h1 className="text-lg font-semibold">Admin · Documents & branding</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
@@ -35,7 +35,7 @@ export function AdminBrandingPage() {
         </p>
       </section>
 
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <label>
           <span className="depot-field-label">Company name</span>
           <Input value={b.companyName} onChange={(e) => store.updateBranding(actor, { companyName: e.target.value })} />
@@ -69,7 +69,7 @@ export function AdminBrandingPage() {
         {b.logoPath && <p className="text-sm text-muted-foreground">Logo: {b.logoPath}</p>}
       </section>
 
-      <section className="glass-panel space-y-3 rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-xl p-4">
         <h2 className="text-sm font-semibold">Numbering formats</h2>
         {(Object.keys(b.numbering) as (keyof typeof b.numbering)[]).map((key) => (
           <label key={key}>
