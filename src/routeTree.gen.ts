@@ -10,33 +10,250 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as AppBankReconRouteImport } from './routes/_app/bank-recon'
+import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppExpensesRouteImport } from './routes/_app/expenses'
+import { Route as AppPickingRouteImport } from './routes/_app/picking'
+import { Route as AppPurchasesRouteImport } from './routes/_app/purchases'
+import { Route as AppReceivingRouteImport } from './routes/_app/receiving'
+import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppStockRouteImport } from './routes/_app/stock'
+import { Route as AppAccountingAuditRouteImport } from './routes/_app/accounting/audit'
+import { Route as AppAccountingInvoicesRouteImport } from './routes/_app/accounting/invoices'
+import { Route as AppAccountingPaymentsRouteImport } from './routes/_app/accounting/payments'
+import { Route as AppAccountingSetupRouteImport } from './routes/_app/accounting/setup'
+import { Route as AppAccountingSuppliersRouteImport } from './routes/_app/accounting/suppliers'
+import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
+import { Route as AppAdminSchoolsRouteImport } from './routes/_app/admin/schools'
+import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppBankReconRoute = AppBankReconRouteImport.update({
+  id: '/bank-recon',
+  path: '/bank-recon',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExpensesRoute = AppExpensesRouteImport.update({
+  id: '/expenses',
+  path: '/expenses',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPickingRoute = AppPickingRouteImport.update({
+  id: '/picking',
+  path: '/picking',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPurchasesRoute = AppPurchasesRouteImport.update({
+  id: '/purchases',
+  path: '/purchases',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReceivingRoute = AppReceivingRouteImport.update({
+  id: '/receiving',
+  path: '/receiving',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsRoute = AppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStockRoute = AppStockRouteImport.update({
+  id: '/stock',
+  path: '/stock',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountingAuditRoute = AppAccountingAuditRouteImport.update({
+  id: '/accounting/audit',
+  path: '/accounting/audit',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountingInvoicesRoute = AppAccountingInvoicesRouteImport.update({
+  id: '/accounting/invoices',
+  path: '/accounting/invoices',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountingPaymentsRoute = AppAccountingPaymentsRouteImport.update({
+  id: '/accounting/payments',
+  path: '/accounting/payments',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountingSetupRoute = AppAccountingSetupRouteImport.update({
+  id: '/accounting/setup',
+  path: '/accounting/setup',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountingSuppliersRoute = AppAccountingSuppliersRouteImport.update({
+  id: '/accounting/suppliers',
+  path: '/accounting/suppliers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminSchoolsRoute = AppAdminSchoolsRouteImport.update({
+  id: '/admin/schools',
+  path: '/admin/schools',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
+  id: '/admin/users',
+  path: '/admin/users',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/bank-recon': typeof AppBankReconRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/expenses': typeof AppExpensesRoute
+  '/picking': typeof AppPickingRoute
+  '/purchases': typeof AppPurchasesRoute
+  '/receiving': typeof AppReceivingRoute
+  '/reports': typeof AppReportsRoute
+  '/stock': typeof AppStockRoute
+  '/accounting/audit': typeof AppAccountingAuditRoute
+  '/accounting/invoices': typeof AppAccountingInvoicesRoute
+  '/accounting/payments': typeof AppAccountingPaymentsRoute
+  '/accounting/setup': typeof AppAccountingSetupRoute
+  '/accounting/suppliers': typeof AppAccountingSuppliersRoute
+  '/admin/schools': typeof AppAdminSchoolsRoute
+  '/admin/users': typeof AppAdminUsersRoute
+  '/admin/': typeof AppAdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/bank-recon': typeof AppBankReconRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/expenses': typeof AppExpensesRoute
+  '/picking': typeof AppPickingRoute
+  '/purchases': typeof AppPurchasesRoute
+  '/receiving': typeof AppReceivingRoute
+  '/reports': typeof AppReportsRoute
+  '/stock': typeof AppStockRoute
+  '/accounting/audit': typeof AppAccountingAuditRoute
+  '/accounting/invoices': typeof AppAccountingInvoicesRoute
+  '/accounting/payments': typeof AppAccountingPaymentsRoute
+  '/accounting/setup': typeof AppAccountingSetupRoute
+  '/accounting/suppliers': typeof AppAccountingSuppliersRoute
+  '/admin/schools': typeof AppAdminSchoolsRoute
+  '/admin/users': typeof AppAdminUsersRoute
+  '/admin': typeof AppAdminIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/login': typeof LoginRoute
+  '/_app/bank-recon': typeof AppBankReconRoute
+  '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/expenses': typeof AppExpensesRoute
+  '/_app/picking': typeof AppPickingRoute
+  '/_app/purchases': typeof AppPurchasesRoute
+  '/_app/receiving': typeof AppReceivingRoute
+  '/_app/reports': typeof AppReportsRoute
+  '/_app/stock': typeof AppStockRoute
+  '/_app/accounting/audit': typeof AppAccountingAuditRoute
+  '/_app/accounting/invoices': typeof AppAccountingInvoicesRoute
+  '/_app/accounting/payments': typeof AppAccountingPaymentsRoute
+  '/_app/accounting/setup': typeof AppAccountingSetupRoute
+  '/_app/accounting/suppliers': typeof AppAccountingSuppliersRoute
+  '/_app/admin/schools': typeof AppAdminSchoolsRoute
+  '/_app/admin/users': typeof AppAdminUsersRoute
+  '/_app/admin/': typeof AppAdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/bank-recon'
+    | '/dashboard'
+    | '/expenses'
+    | '/picking'
+    | '/purchases'
+    | '/receiving'
+    | '/reports'
+    | '/stock'
+    | '/accounting/audit'
+    | '/accounting/invoices'
+    | '/accounting/payments'
+    | '/accounting/setup'
+    | '/accounting/suppliers'
+    | '/admin/schools'
+    | '/admin/users'
+    | '/admin/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/login'
+    | '/bank-recon'
+    | '/dashboard'
+    | '/expenses'
+    | '/picking'
+    | '/purchases'
+    | '/receiving'
+    | '/reports'
+    | '/stock'
+    | '/accounting/audit'
+    | '/accounting/invoices'
+    | '/accounting/payments'
+    | '/accounting/setup'
+    | '/accounting/suppliers'
+    | '/admin/schools'
+    | '/admin/users'
+    | '/admin'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app'
+    | '/login'
+    | '/_app/bank-recon'
+    | '/_app/dashboard'
+    | '/_app/expenses'
+    | '/_app/picking'
+    | '/_app/purchases'
+    | '/_app/receiving'
+    | '/_app/reports'
+    | '/_app/stock'
+    | '/_app/accounting/audit'
+    | '/_app/accounting/invoices'
+    | '/_app/accounting/payments'
+    | '/_app/accounting/setup'
+    | '/_app/accounting/suppliers'
+    | '/_app/admin/schools'
+    | '/_app/admin/users'
+    | '/_app/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  LoginRoute: typeof LoginRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +265,179 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/bank-recon': {
+      id: '/_app/bank-recon'
+      path: '/bank-recon'
+      fullPath: '/bank-recon'
+      preLoaderRoute: typeof AppBankReconRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/expenses': {
+      id: '/_app/expenses'
+      path: '/expenses'
+      fullPath: '/expenses'
+      preLoaderRoute: typeof AppExpensesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/picking': {
+      id: '/_app/picking'
+      path: '/picking'
+      fullPath: '/picking'
+      preLoaderRoute: typeof AppPickingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/purchases': {
+      id: '/_app/purchases'
+      path: '/purchases'
+      fullPath: '/purchases'
+      preLoaderRoute: typeof AppPurchasesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/receiving': {
+      id: '/_app/receiving'
+      path: '/receiving'
+      fullPath: '/receiving'
+      preLoaderRoute: typeof AppReceivingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports': {
+      id: '/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/stock': {
+      id: '/_app/stock'
+      path: '/stock'
+      fullPath: '/stock'
+      preLoaderRoute: typeof AppStockRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/accounting/audit': {
+      id: '/_app/accounting/audit'
+      path: '/accounting/audit'
+      fullPath: '/accounting/audit'
+      preLoaderRoute: typeof AppAccountingAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/accounting/invoices': {
+      id: '/_app/accounting/invoices'
+      path: '/accounting/invoices'
+      fullPath: '/accounting/invoices'
+      preLoaderRoute: typeof AppAccountingInvoicesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/accounting/payments': {
+      id: '/_app/accounting/payments'
+      path: '/accounting/payments'
+      fullPath: '/accounting/payments'
+      preLoaderRoute: typeof AppAccountingPaymentsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/accounting/setup': {
+      id: '/_app/accounting/setup'
+      path: '/accounting/setup'
+      fullPath: '/accounting/setup'
+      preLoaderRoute: typeof AppAccountingSetupRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/accounting/suppliers': {
+      id: '/_app/accounting/suppliers'
+      path: '/accounting/suppliers'
+      fullPath: '/accounting/suppliers'
+      preLoaderRoute: typeof AppAccountingSuppliersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/': {
+      id: '/_app/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/schools': {
+      id: '/_app/admin/schools'
+      path: '/admin/schools'
+      fullPath: '/admin/schools'
+      preLoaderRoute: typeof AppAdminSchoolsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/users': {
+      id: '/_app/admin/users'
+      path: '/admin/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AppAdminUsersRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
+interface AppRouteChildren {
+  AppBankReconRoute: typeof AppBankReconRoute
+  AppDashboardRoute: typeof AppDashboardRoute
+  AppExpensesRoute: typeof AppExpensesRoute
+  AppPickingRoute: typeof AppPickingRoute
+  AppPurchasesRoute: typeof AppPurchasesRoute
+  AppReceivingRoute: typeof AppReceivingRoute
+  AppReportsRoute: typeof AppReportsRoute
+  AppStockRoute: typeof AppStockRoute
+  AppAccountingAuditRoute: typeof AppAccountingAuditRoute
+  AppAccountingInvoicesRoute: typeof AppAccountingInvoicesRoute
+  AppAccountingPaymentsRoute: typeof AppAccountingPaymentsRoute
+  AppAccountingSetupRoute: typeof AppAccountingSetupRoute
+  AppAccountingSuppliersRoute: typeof AppAccountingSuppliersRoute
+  AppAdminSchoolsRoute: typeof AppAdminSchoolsRoute
+  AppAdminUsersRoute: typeof AppAdminUsersRoute
+  AppAdminIndexRoute: typeof AppAdminIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppBankReconRoute: AppBankReconRoute,
+  AppDashboardRoute: AppDashboardRoute,
+  AppExpensesRoute: AppExpensesRoute,
+  AppPickingRoute: AppPickingRoute,
+  AppPurchasesRoute: AppPurchasesRoute,
+  AppReceivingRoute: AppReceivingRoute,
+  AppReportsRoute: AppReportsRoute,
+  AppStockRoute: AppStockRoute,
+  AppAccountingAuditRoute: AppAccountingAuditRoute,
+  AppAccountingInvoicesRoute: AppAccountingInvoicesRoute,
+  AppAccountingPaymentsRoute: AppAccountingPaymentsRoute,
+  AppAccountingSetupRoute: AppAccountingSetupRoute,
+  AppAccountingSuppliersRoute: AppAccountingSuppliersRoute,
+  AppAdminSchoolsRoute: AppAdminSchoolsRoute,
+  AppAdminUsersRoute: AppAdminUsersRoute,
+  AppAdminIndexRoute: AppAdminIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

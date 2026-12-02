@@ -39,6 +39,7 @@ import {
 import { canAccessDepotPath, availableSiteScopes, isWarehouseSwitchLocked } from "@/lib/depot-access";
 import { ROLE_LABELS, SITE_NAMES, type DepotRole, type SiteCode, type SiteScope } from "@/lib/depot-demo-data";
 import { supabase } from "@/integrations/supabase/client";
+import { clearDemoSession } from "@/lib/depot-warehouse/session";
 
 export interface AuthenticatedProfile {
   id: string;
@@ -182,6 +183,7 @@ export function AppShell({
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    clearDemoSession();
     const { error } = await supabase.auth.signOut();
     if (error) toast.error("You could not be signed out. Please try again.");
     await navigate({ to: "/login", replace: true });

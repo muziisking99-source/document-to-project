@@ -1,5 +1,3 @@
-import type { MetaDescriptor } from "@tanstack/react-router";
-
 const PAGE_META: Record<string, { title: string; description: string }> = {
   "/": { title: "Depot staff sign-in", description: "Secure access to Depot school-food stock control." },
   "/login": { title: "Sign in to Depot", description: "Sign in to manage school-food receiving, dispatch and stock." },
@@ -28,7 +26,7 @@ const PAGE_META: Record<string, { title: string; description: string }> = {
   "/admin/audit": { title: "Administration audit", description: "Review recent changes to Depot users, sites and schools." },
 };
 
-export function depotMeta(path: string): MetaDescriptor[] {
+export function depotMeta(path: string) {
   const page = PAGE_META[path] ?? { title: "Depot", description: "Depot school-food stock control." };
   const title = `${page.title} | Depot`;
   return [

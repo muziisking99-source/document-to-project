@@ -151,6 +151,7 @@ textarea {
   overflow: hidden;
   border: 1px solid var(--depot-glass-border);
   background: linear-gradient(135deg, var(--depot-glass-fill), oklch(1 0 0 / 0.34));
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
   backdrop-filter: blur(30px) saturate(170%);
   box-shadow: 0 12px 36px var(--depot-glass-shadow), inset 0 1px 0 var(--depot-glass-highlight), inset 1px 0 0 oklch(1 0 0 / 0.4);
 }

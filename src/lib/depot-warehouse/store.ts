@@ -1,0 +1,1024 @@
+import { DEMO_PRODUCTS, DEMO_SCHOOLS, type DemoSchool, type DepotRole, type SiteCode } from "@/lib/depot-demo-data";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  applyDispatchToBatches,
+  assertSiteIsolation,
+  buildBackOrderLines,
+  calculateOrderQty,
+  canApproveShortPick,
+  canChangeOrderQty,
+  canClaimWork,
+  canManageSchools,
+  canTakeOverClaim,
+  countFeedingDays,
+  deliveryDaysToWeekdays,
+  isClaimStale,
+  isDuplicateScan,
+  suggestFifoBatch,
+} from "@/lib/depot-warehouse/rules";
+
+export type ProductRecord = {
+  id: string;
+  sku: string;
+  name: string;
+  unit: string;
+  packSize: number;
+  rationPerLearnerPerDay: number;
+  trackExpiry: boolean;
+};
+
+export type BatchRecord = {
+  id: string;
+  site: SiteCode;
+  productId: string;
+  batchCode: string;
+  expiryDate: string | null;
+  qtyOnHand: number;
+  unitCost: number;
+  version: number;
+};
+
+export type ReceivingLine = {
+  id: string;
+  productId: string;
+  barcode: string | null;
+  batchCode: string;
+  expiryDate: string;
+  qty: number;
+  scanIds: string[];
+};
+
+export type ReceivingSession = {
+  id: string;
+  site: SiteCode;
+  number: string;
+  supplierName: string;
+  status: "open" | "in_progress" | "posted";
+  lines: ReceivingLine[];
+  deliveryNotePath: string | null;
+};
+
+export type OrderLine = {
+  id: string;
+  productId: string;
+  qtyOrdered: number;
+  qtyPicked: number;
+  suggestedBatchId: string | null;
+  qtyChangeReason: string | null;
+};
+
+export type SchoolOrder = {
+  id: string;
+  site: SiteCode;
+  schoolId: string;
+  schoolName: string;
+  number: string;
+  periodStart: string;
+  periodEnd: string;
+  feedingDays: number;
+  learnerCount: number;
+  status: "draft" | "ready" | "picking" | "short_pending" | "dispatched";
+  lines: OrderLine[];
+  shortReason: string | null;
+  deliveryNoteHtml: string | null;
+  podPath: string | null;
+  audit: { at: string; action: string; who: string }[];
+};
+
+export type WorkClaim = {
+  claimableType: "receiving" | "picking" | "stock_take";
+  claimableId: string;
+  site: SiteCode;
+  claimedBy: string;
+  claimedByName: string;
+  sessionId: string;
+  status: "active" | "idle" | "released";
+  claimedAt: string;
+  lastActivityAt: string;
+  takeoverReason?: string;
+};
+
+export type AuditEntry = {
+  id: string;
+  occurredAt: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  recordType: string;
+  recordId: string;
+  site: SiteCode | null;
+  oldValues: Record<string, unknown> | null;
+  newValues: Record<string, unknown> | null;
+};
+
+export type StockTake = {
+  id: string;
+  site: SiteCode;
+  number: string;
+  takeType: "cycle" | "month_end";
+  status: "open" | "counting" | "variance_pending" | "posted";
+  lines: {
+    id: string;
+    productId: string;
+    batchId: string | null;
+    systemQty: number;
+    countedQty: number | null;
+  }[];
+};
+
+export type UnmappedBarcode = {
+  id: string;
+  code: string;
+  site: SiteCode;
+  scannedAt: string;
+  receipt: string;
+};
+
+export type Movement = {
+  id: string;
+  site: SiteCode;
+  type: "IN" | "OUT" | "ADJUST";
+  reference: string;
+  at: string;
+  who: string;
+  lines: { productId: string; qty: number; batchId: string | null }[];
+};
+
+export type BackOrder = {
+  id: string;
+  site: SiteCode;
+  schoolId: string;
+  sourceOrderId: string;
+  lines: { productId: string; qty: number }[];
+};
+
+type Actor = { id: string; name: string; role: DepotRole; siteCode: SiteCode | null; sessionId: string };
+
+const HOLIDAYS_2026 = [
+  "2026-01-01",
+  "2026-03-21",
+  "2026-04-10",
+  "2026-04-13",
+  "2026-04-27",
+  "2026-05-01",
+  "2026-06-16",
+  "2026-08-09",
+  "2026-09-24",
+  "2026-12-16",
+  "2026-12-25",
+  "2026-12-26",
+];
+
+function uid(prefix: string) {
+  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function createSeedProducts(): ProductRecord[] {
+  return DEMO_PRODUCTS.map((p, i) => ({
+    id: `prod-${i + 1}`,
+    sku: p.sku,
+    name: p.name,
+    unit: p.unit,
+    packSize: Number(p.name.match(/([\d.]+)/)?.[1] ?? 1),
+    rationPerLearnerPerDay: p.category === "Staples" ? 0.05 : 0.02,
+    trackExpiry: true,
+  }));
+}
+
+function createSeedBatches(products: ProductRecord[]): BatchRecord[] {
+  const out: BatchRecord[] = [];
+  for (const site of ["EL", "PE"] as SiteCode[]) {
+    for (const product of products) {
+      out.push({
+        id: uid("batch"),
+        site,
+        productId: product.id,
+        batchCode: `${site}-${product.sku}-A`,
+        expiryDate: "2026-06-30",
+        qtyOnHand: site === "EL" ? 80 : 60,
+        unitCost: 42,
+        version: 1,
+      });
+      out.push({
+        id: uid("batch"),
+        site,
+        productId: product.id,
+        batchCode: `${site}-${product.sku}-B`,
+        expiryDate: "2026-09-30",
+        qtyOnHand: site === "EL" ? 40 : 30,
+        unitCost: 44,
+        version: 1,
+      });
+    }
+  }
+  return out;
+}
+
+class DepotWarehouseStore {
+  products = createSeedProducts();
+  batches = createSeedBatches(this.products);
+  schools: DemoSchool[] = DEMO_SCHOOLS.map((s) => ({
+    ...s,
+    days: [...s.days],
+    history: s.history.map((h) => ({ ...h })),
+  }));
+  receiving: ReceivingSession[] = [];
+  orders: SchoolOrder[] = [];
+  claims: WorkClaim[] = [];
+  stockTakes: StockTake[] = [];
+  unmapped: UnmappedBarcode[] = [
+    { id: uid("unmap"), code: "EX-EL-00482", site: "EL", scannedAt: nowIso(), receipt: "GRN-EL-019" },
+    { id: uid("unmap"), code: "EX-PE-00211", site: "PE", scannedAt: nowIso(), receipt: "GRN-PE-014" },
+  ];
+  movements: Movement[] = [];
+  backOrders: BackOrder[] = [];
+  auditLog: AuditEntry[] = [];
+  barcodeMap = new Map<string, string>(
+    this.products.flatMap((p) => [
+      [`BC-${p.sku}`, p.id],
+      [p.sku, p.id],
+    ]),
+  );
+  private lastScan: { scanId: string; barcode: string; at: number } | null = null;
+  private listeners = new Set<() => void>();
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+
+  private emit() {
+    this.listeners.forEach((fn) => fn());
+  }
+
+  private appendAudit(entry: Omit<AuditEntry, "id" | "occurredAt">) {
+    const row: AuditEntry = {
+      id: uid("aud"),
+      occurredAt: nowIso(),
+      ...entry,
+    };
+    this.auditLog.unshift(row);
+    // Best-effort live DB write when Phase 0/1 SQL is applied (never blocks UI).
+    void (supabase as any)
+      .from("audit_log")
+      .insert({
+        actor_id: entry.actorId.startsWith("user-") ? null : entry.actorId,
+        action: entry.action,
+        record_type: entry.recordType,
+        record_id: entry.recordId,
+        site_id: null,
+        old_values: entry.oldValues,
+        new_values: { ...entry.newValues, site: entry.site, actorName: entry.actorName },
+      })
+      .then(() => undefined)
+      .catch(() => undefined);
+    return row;
+  }
+
+  refreshClaimActivity(type: WorkClaim["claimableType"], id: string) {
+    const claim = this.claims.find((c) => c.claimableType === type && c.claimableId === id && c.status === "active");
+    if (claim) {
+      claim.lastActivityAt = nowIso();
+      if (claim.status === "idle") claim.status = "active";
+    }
+  }
+
+  markStaleClaims(timeoutMinutes = 15) {
+    let changed = false;
+    for (const claim of this.claims) {
+      if (claim.status === "active" && isClaimStale(claim.lastActivityAt, timeoutMinutes)) {
+        claim.status = "idle";
+        changed = true;
+      }
+    }
+    if (changed) this.emit();
+  }
+
+  private ensureSite(actor: Actor, site: SiteCode) {
+    const ok = assertSiteIsolation(actor.siteCode, site, actor.role === "owner" || actor.role === "finance");
+    if (!ok) throw new Error("You cannot access the other warehouse.");
+  }
+
+  stockForSite(site: SiteCode | "ALL") {
+    return this.batches
+      .filter((b) => site === "ALL" || b.site === site)
+      .map((b) => {
+        const product = this.products.find((p) => p.id === b.productId)!;
+        return { ...b, product };
+      });
+  }
+
+  createReceiving(actor: Actor, site: SiteCode, supplierName: string) {
+    this.ensureSite(actor, site);
+    if (actor.role === "finance") throw new Error("Finance cannot receive stock.");
+    const n = this.receiving.filter((r) => r.site === site).length + 1;
+    const session: ReceivingSession = {
+      id: uid("grn"),
+      site,
+      number: `GRN-${site}-${String(n).padStart(4, "0")}`,
+      supplierName,
+      status: "open",
+      lines: [],
+      deliveryNotePath: null,
+    };
+    this.receiving.unshift(session);
+    this.emit();
+    return session;
+  }
+
+  claim(actor: Actor, type: WorkClaim["claimableType"], id: string, site: SiteCode, takeoverReason?: string) {
+    this.ensureSite(actor, site);
+    this.markStaleClaims();
+    const existing =
+      this.claims.find((c) => c.claimableType === type && c.claimableId === id && (c.status === "active" || c.status === "idle")) ??
+      null;
+    const decision = canClaimWork({
+      existingClaim: existing,
+      actorId: actor.id,
+      actorSessionId: actor.sessionId,
+      actorCanTakeOver: canTakeOverClaim(actor.role),
+    });
+    if (!decision.ok) throw new Error(decision.reason);
+    if (decision.mode === "takeover" && existing) {
+      if (!takeoverReason?.trim()) throw new Error("Take-over needs a reason.");
+      existing.status = "released";
+      existing.takeoverReason = takeoverReason;
+      this.appendAudit({
+        actorId: actor.id,
+        actorName: actor.name,
+        action: "claim_takeover",
+        recordType: type,
+        recordId: id,
+        site,
+        oldValues: { claimedBy: existing.claimedBy, sessionId: existing.sessionId },
+        newValues: { claimedBy: actor.id, reason: takeoverReason },
+      });
+    }
+    if (decision.mode !== "same") {
+      this.claims.push({
+        claimableType: type,
+        claimableId: id,
+        site,
+        claimedBy: actor.id,
+        claimedByName: actor.name,
+        sessionId: actor.sessionId,
+        status: "active",
+        claimedAt: nowIso(),
+        lastActivityAt: nowIso(),
+        takeoverReason: decision.mode === "takeover" ? takeoverReason : undefined,
+      });
+      if (decision.mode === "new") {
+        this.appendAudit({
+          actorId: actor.id,
+          actorName: actor.name,
+          action: "claim_start",
+          recordType: type,
+          recordId: id,
+          site,
+          oldValues: null,
+          newValues: { claimedBy: actor.id },
+        });
+      }
+    } else if (existing) {
+      existing.lastActivityAt = nowIso();
+      existing.status = "active";
+    }
+    this.emit();
+  }
+
+  releaseClaim(actor: Actor, type: WorkClaim["claimableType"], id: string, reason: string) {
+    if (!canTakeOverClaim(actor.role) && !this.claims.some((c) => c.claimableType === type && c.claimableId === id && c.claimedBy === actor.id && c.status === "active")) {
+      throw new Error("Only the claim holder or a supervisor can release this claim.");
+    }
+    if (!reason.trim()) throw new Error("Release needs a reason.");
+    const claim = this.claims.find((c) => c.claimableType === type && c.claimableId === id && (c.status === "active" || c.status === "idle"));
+    if (!claim) throw new Error("No active claim to release.");
+    this.ensureSite(actor, claim.site);
+    if (claim.claimedBy !== actor.id && !canTakeOverClaim(actor.role)) {
+      throw new Error("Only the claim holder or a supervisor can release this claim.");
+    }
+    claim.status = "released";
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "claim_release",
+      recordType: type,
+      recordId: id,
+      site: claim.site,
+      oldValues: { claimedBy: claim.claimedBy },
+      newValues: { reason },
+    });
+    this.emit();
+  }
+
+  attachReceivingDeliveryNote(actor: Actor, sessionId: string, path: string) {
+    const session = this.receiving.find((r) => r.id === sessionId);
+    if (!session) throw new Error("Receiving session not found");
+    this.ensureSite(actor, session.site);
+    session.deliveryNotePath = path;
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "receiving_delivery_note",
+      recordType: "receiving_session",
+      recordId: sessionId,
+      site: session.site,
+      oldValues: null,
+      newValues: { path },
+    });
+    this.emit();
+  }
+
+  upsertSchool(
+    actor: Actor,
+    input: {
+      id?: string;
+      name: string;
+      emis: string;
+      area: string;
+      site: SiteCode;
+      learners: number;
+      frequency: DemoSchool["frequency"];
+      days: string[];
+      contactName?: string;
+      contactPhone?: string;
+    },
+  ) {
+    if (!canManageSchools(actor.role)) throw new Error("Only Owner or Site Admin can manage schools.");
+    this.ensureSite(actor, input.site);
+    if (actor.role === "site_admin" && actor.siteCode !== input.site) {
+      throw new Error("Site Admins can only manage schools for their warehouse.");
+    }
+    if (!input.name.trim() || !input.emis.trim() || input.learners <= 0 || input.days.length === 0) {
+      throw new Error("Name, EMIS, learners and delivery days are required.");
+    }
+    const existing = input.id ? this.schools.find((s) => s.id === input.id) : this.schools.find((s) => s.emis === input.emis);
+    if (existing && !input.id && existing.emis === input.emis) {
+      throw new Error("EMIS already exists — edit the school instead of creating a duplicate.");
+    }
+    if (existing) {
+      const old = { ...existing, days: [...existing.days] };
+      if (existing.site !== input.site) {
+        throw new Error("Changing a school’s site is blocked after setup (Owner override is Phase 3).");
+      }
+      existing.name = input.name;
+      existing.area = input.area;
+      existing.frequency = input.frequency;
+      existing.days = [...input.days];
+      if (existing.learners !== input.learners) {
+        existing.history.unshift({
+          term: `Update · ${new Date().toLocaleDateString("en-ZA")}`,
+          count: input.learners,
+          changedBy: actor.name,
+          date: new Date().toLocaleDateString("en-ZA"),
+        });
+        existing.learners = input.learners;
+      }
+      this.appendAudit({
+        actorId: actor.id,
+        actorName: actor.name,
+        action: "school_update",
+        recordType: "school",
+        recordId: existing.id,
+        site: existing.site,
+        oldValues: { name: old.name, learners: old.learners, days: old.days },
+        newValues: { name: existing.name, learners: existing.learners, days: existing.days },
+      });
+      this.emit();
+      return existing;
+    }
+    const school: DemoSchool = {
+      id: uid("school"),
+      name: input.name,
+      emis: input.emis,
+      area: input.area,
+      site: input.site,
+      learners: input.learners,
+      frequency: input.frequency,
+      days: [...input.days],
+      status: "active",
+      history: [
+        {
+          term: `Created · ${new Date().toLocaleDateString("en-ZA")}`,
+          count: input.learners,
+          changedBy: actor.name,
+          date: new Date().toLocaleDateString("en-ZA"),
+        },
+      ],
+    };
+    this.schools.unshift(school);
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "school_create",
+      recordType: "school",
+      recordId: school.id,
+      site: school.site,
+      oldValues: null,
+      newValues: { name: school.name, emis: school.emis, learners: school.learners },
+    });
+    this.emit();
+    return school;
+  }
+
+  setSchoolStatus(actor: Actor, schoolId: string, status: "active" | "disabled") {
+    if (!canManageSchools(actor.role)) throw new Error("Only Owner or Site Admin can disable schools.");
+    const school = this.schools.find((s) => s.id === schoolId);
+    if (!school) throw new Error("School not found");
+    this.ensureSite(actor, school.site);
+    const old = school.status;
+    school.status = status;
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: status === "disabled" ? "school_disable" : "school_enable",
+      recordType: "school",
+      recordId: school.id,
+      site: school.site,
+      oldValues: { status: old },
+      newValues: { status },
+    });
+    this.emit();
+  }
+
+  private requireClaim(actor: Actor, type: WorkClaim["claimableType"], id: string) {
+    const claim = this.claims.find((c) => c.claimableType === type && c.claimableId === id && c.status === "active");
+    if (!claim) throw new Error("Claim this work before scanning.");
+    if (claim.claimedBy !== actor.id || claim.sessionId !== actor.sessionId) {
+      throw new Error(`In progress by ${claim.claimedByName}`);
+    }
+  }
+
+  scanReceive(actor: Actor, sessionId: string, barcode: string, expiryDate: string, qty = 1) {
+    const session = this.receiving.find((r) => r.id === sessionId);
+    if (!session) throw new Error("Receiving session not found");
+    this.ensureSite(actor, session.site);
+    this.requireClaim(actor, "receiving", sessionId);
+
+    const scanId = crypto.randomUUID();
+    if (
+      isDuplicateScan({
+        lastScanId: this.lastScan?.scanId ?? null,
+        lastBarcode: this.lastScan?.barcode ?? null,
+        lastAt: this.lastScan?.at ?? null,
+        scanId,
+        barcode,
+      })
+    ) {
+      return { ignored: true as const, reason: "duplicate" as const };
+    }
+
+    // Treat rapid re-entry of same barcode as double-read using wall clock after first accepted.
+    const productId = this.barcodeMap.get(barcode);
+    if (!productId) {
+      this.unmapped.unshift({
+        id: uid("unmap"),
+        code: barcode,
+        site: session.site,
+        scannedAt: nowIso(),
+        receipt: session.number,
+      });
+      this.lastScan = { scanId, barcode, at: Date.now() };
+      this.emit();
+      return { ignored: false as const, unknown: true as const };
+    }
+
+    const existing = session.lines.find(
+      (l) => l.productId === productId && l.expiryDate === expiryDate,
+    );
+    if (existing) {
+      existing.qty += qty;
+      existing.scanIds.push(scanId);
+    } else {
+      session.lines.push({
+        id: uid("rline"),
+        productId,
+        barcode,
+        batchCode: `${session.site}-${expiryDate}`,
+        expiryDate,
+        qty,
+        scanIds: [scanId],
+      });
+    }
+    session.status = "in_progress";
+    this.refreshClaimActivity("receiving", sessionId);
+    this.lastScan = { scanId, barcode, at: Date.now() };
+    this.emit();
+    return { ignored: false as const, unknown: false as const, productId };
+  }
+
+  /** Explicit debounce helper used when the same barcode is re-scanned within 1s. */
+  noteScanTiming(barcode: string, scanId: string) {
+    const dup = isDuplicateScan({
+      lastScanId: this.lastScan?.scanId ?? null,
+      lastBarcode: this.lastScan?.barcode ?? null,
+      lastAt: this.lastScan?.at ?? null,
+      scanId,
+      barcode,
+    });
+    if (!dup) this.lastScan = { scanId, barcode, at: Date.now() };
+    return dup;
+  }
+
+  postReceiving(actor: Actor, sessionId: string) {
+    const session = this.receiving.find((r) => r.id === sessionId);
+    if (!session) throw new Error("Receiving session not found");
+    this.ensureSite(actor, session.site);
+    this.requireClaim(actor, "receiving", sessionId);
+    if (!session.lines.length) throw new Error("Add at least one line before posting.");
+
+    for (const line of session.lines) {
+      let batch = this.batches.find(
+        (b) =>
+          b.site === session.site &&
+          b.productId === line.productId &&
+          b.expiryDate === line.expiryDate &&
+          b.batchCode === line.batchCode,
+      );
+      if (!batch) {
+        batch = {
+          id: uid("batch"),
+          site: session.site,
+          productId: line.productId,
+          batchCode: line.batchCode,
+          expiryDate: line.expiryDate,
+          qtyOnHand: 0,
+          unitCost: 40,
+          version: 1,
+        };
+        this.batches.push(batch);
+      }
+      batch.qtyOnHand += line.qty;
+      batch.version += 1;
+    }
+
+    this.movements.unshift({
+      id: uid("mv"),
+      site: session.site,
+      type: "IN",
+      reference: session.number,
+      at: nowIso(),
+      who: actor.name,
+      lines: session.lines.map((l) => ({ productId: l.productId, qty: l.qty, batchId: null })),
+    });
+    session.status = "posted";
+    const claim = this.claims.find((c) => c.claimableType === "receiving" && c.claimableId === sessionId && c.status === "active");
+    if (claim) claim.status = "released";
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "receiving_posted",
+      recordType: "receiving_session",
+      recordId: session.id,
+      site: session.site,
+      oldValues: null,
+      newValues: { number: session.number, lines: session.lines.length },
+    });
+    this.emit();
+    return session;
+  }
+
+  generateSchoolOrders(actor: Actor, site: SiteCode, periodStart: string, periodEnd: string) {
+    this.ensureSite(actor, site);
+    if (actor.role === "finance") throw new Error("Finance cannot generate school orders.");
+    const schools = this.schools.filter((s) => s.site === site && s.status === "active");
+    const created: SchoolOrder[] = [];
+    for (const school of schools) {
+      const feedingDays = countFeedingDays({
+        periodStart,
+        periodEnd,
+        deliveryWeekdays: deliveryDaysToWeekdays(school.days),
+        holidays: HOLIDAYS_2026,
+      });
+      if (feedingDays === 0) continue;
+      const n = this.orders.filter((o) => o.site === site).length + 1;
+      const lines: OrderLine[] = this.products.map((product) => {
+        const qtyOrdered = calculateOrderQty({
+          learners: school.learners,
+          rationPerLearnerPerDay: product.rationPerLearnerPerDay,
+          feedingDays,
+          packSize: product.packSize,
+        });
+        const fifo = suggestFifoBatch(
+          this.batches.filter((b) => b.site === site && b.productId === product.id),
+          qtyOrdered,
+        );
+        return {
+          id: uid("oline"),
+          productId: product.id,
+          qtyOrdered,
+          qtyPicked: 0,
+          suggestedBatchId: fifo.picks[0]?.batchId ?? null,
+          qtyChangeReason: null,
+        };
+      });
+      const order: SchoolOrder = {
+        id: uid("ord"),
+        site,
+        schoolId: school.id,
+        schoolName: school.name,
+        number: `ORD-${site}-${String(n).padStart(4, "0")}`,
+        periodStart,
+        periodEnd,
+        feedingDays,
+        learnerCount: school.learners,
+        status: "ready",
+        lines,
+        shortReason: null,
+        deliveryNoteHtml: null,
+        podPath: null,
+        audit: [{ at: nowIso(), action: "Generated order", who: actor.name }],
+      };
+      this.orders.unshift(order);
+      created.push(order);
+    }
+    this.emit();
+    return created;
+  }
+
+  changeOrderQty(actor: Actor, orderId: string, lineId: string, qty: number, reason: string) {
+    if (!canChangeOrderQty(actor.role)) throw new Error("Only supervisors and above can change quantities.");
+    if (!reason.trim()) throw new Error("A reason is required.");
+    if (qty < 0) throw new Error("Quantity cannot be negative.");
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new Error("Order not found");
+    this.ensureSite(actor, order.site);
+    const line = order.lines.find((l) => l.id === lineId);
+    if (!line) throw new Error("Line not found");
+    const oldQty = line.qtyOrdered;
+    line.qtyOrdered = qty;
+    line.qtyChangeReason = reason;
+    order.audit.push({ at: nowIso(), action: `Qty change on line (${reason})`, who: actor.name });
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "order_qty_change",
+      recordType: "school_order_line",
+      recordId: lineId,
+      site: order.site,
+      oldValues: { qtyOrdered: oldQty },
+      newValues: { qtyOrdered: qty, reason, orderId },
+    });
+    this.emit();
+  }
+
+  scanPick(actor: Actor, orderId: string, barcode: string) {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new Error("Order not found");
+    this.ensureSite(actor, order.site);
+    this.requireClaim(actor, "picking", orderId);
+    if (order.status !== "ready" && order.status !== "picking") throw new Error("Order is not pickable.");
+
+    const scanId = crypto.randomUUID();
+    if (
+      isDuplicateScan({
+        lastScanId: this.lastScan?.scanId ?? null,
+        lastBarcode: this.lastScan?.barcode ?? null,
+        lastAt: this.lastScan?.at ?? null,
+        scanId,
+        barcode,
+      })
+    ) {
+      return { ignored: true as const };
+    }
+
+    const productId = this.barcodeMap.get(barcode);
+    if (!productId) return { ignored: false as const, wrongItem: true as const, message: "Unknown barcode" as const };
+    const line = order.lines.find((l) => l.productId === productId);
+    if (!line) return { ignored: false as const, wrongItem: true as const, message: "Wrong item for this order" as const };
+    if (line.qtyPicked >= line.qtyOrdered) {
+      return { ignored: false as const, wrongItem: true as const, message: "Quantity already complete for this item" as const };
+    }
+
+    line.qtyPicked += 1;
+    order.status = "picking";
+    this.refreshClaimActivity("picking", orderId);
+    this.lastScan = { scanId, barcode, at: Date.now() };
+    this.emit();
+    return { ignored: false as const, wrongItem: false as const, line };
+  }
+
+  requestShortPick(actor: Actor, orderId: string, reason: string) {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new Error("Order not found");
+    this.ensureSite(actor, order.site);
+    if (!reason.trim()) throw new Error("Short pick needs a reason.");
+    order.shortReason = reason;
+    order.status = "short_pending";
+    order.audit.push({ at: nowIso(), action: `Short pick requested: ${reason}`, who: actor.name });
+    this.emit();
+  }
+
+  approveShortPick(actor: Actor, orderId: string) {
+    if (!canApproveShortPick(actor.role)) throw new Error("Supervisor approval required for short picks.");
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new Error("Order not found");
+    this.ensureSite(actor, order.site);
+    if (order.status !== "short_pending") throw new Error("No short pick waiting.");
+    const backLines = buildBackOrderLines(order.lines);
+    if (backLines.length) {
+      this.backOrders.unshift({
+        id: uid("bo"),
+        site: order.site,
+        schoolId: order.schoolId,
+        sourceOrderId: order.id,
+        lines: backLines,
+      });
+    }
+    order.audit.push({ at: nowIso(), action: "Short pick approved; back-order created", who: actor.name });
+    this.emit();
+    return this.completeDispatch(actor, orderId, { afterShort: true });
+  }
+
+  completeDispatch(actor: Actor, orderId: string, opts?: { afterShort?: boolean }) {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new Error("Order not found");
+    this.ensureSite(actor, order.site);
+    if (!opts?.afterShort) this.requireClaim(actor, "picking", orderId);
+    if (order.status === "dispatched") throw new Error("Already dispatched");
+
+    const shortfall = order.lines.some((l) => l.qtyPicked < l.qtyOrdered);
+    if ((shortfall || order.status === "short_pending") && !opts?.afterShort) {
+      throw new Error("Short pick needs supervisor approval first.");
+    }
+
+    const deductions: { batchId: string; qty: number }[] = [];
+    for (const line of order.lines) {
+      if (line.qtyPicked <= 0) continue;
+      const fifo = suggestFifoBatch(
+        this.batches.filter((b) => b.site === order.site && b.productId === line.productId),
+        line.qtyPicked,
+      );
+      if (fifo.shortfall > 0) throw new Error("Not enough batch stock to dispatch.");
+      deductions.push(...fifo.picks);
+    }
+
+    this.batches = applyDispatchToBatches(this.batches, deductions);
+    this.movements.unshift({
+      id: uid("mv"),
+      site: order.site,
+      type: "OUT",
+      reference: order.number,
+      at: nowIso(),
+      who: actor.name,
+      lines: order.lines
+        .filter((l) => l.qtyPicked > 0)
+        .map((l) => ({ productId: l.productId, qty: l.qtyPicked, batchId: l.suggestedBatchId })),
+    });
+
+    order.status = "dispatched";
+    order.deliveryNoteHtml = this.buildDeliveryNote(order);
+    order.audit.push({ at: nowIso(), action: "Dispatched; stock reduced (FIFO)", who: actor.name });
+    const claim = this.claims.find((c) => c.claimableType === "picking" && c.claimableId === orderId && c.status === "active");
+    if (claim) claim.status = "released";
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "dispatch_completed",
+      recordType: "school_order",
+      recordId: order.id,
+      site: order.site,
+      oldValues: null,
+      newValues: { number: order.number, deductions: deductions.length },
+    });
+    this.emit();
+    return order;
+  }
+
+  uploadPod(actor: Actor, orderId: string, path: string) {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new Error("Order not found");
+    this.ensureSite(actor, order.site);
+    order.podPath = path;
+    order.audit.push({ at: nowIso(), action: "POD uploaded", who: actor.name });
+    this.emit();
+  }
+
+  mapUnmappedBarcode(actor: Actor, unmappedId: string, productId: string) {
+    if (!(actor.role === "owner" || actor.role === "site_admin" || actor.role === "supervisor")) {
+      throw new Error("Only supervisors and above can map barcodes.");
+    }
+    const row = this.unmapped.find((u) => u.id === unmappedId);
+    if (!row) throw new Error("Unmapped code not found");
+    this.ensureSite(actor, row.site);
+    this.barcodeMap.set(row.code, productId);
+    this.unmapped = this.unmapped.filter((u) => u.id !== unmappedId);
+    this.emit();
+  }
+
+  startStockTake(actor: Actor, site: SiteCode, takeType: "cycle" | "month_end") {
+    this.ensureSite(actor, site);
+    const n = this.stockTakes.filter((t) => t.site === site).length + 1;
+    const siteBatches = this.batches.filter((b) => b.site === site);
+    const chosen =
+      takeType === "month_end"
+        ? siteBatches
+        : siteBatches.filter((_, i) => i % 3 === n % 3).slice(0, 8);
+    const take: StockTake = {
+      id: uid("st"),
+      site,
+      number: `ST-${site}-${String(n).padStart(4, "0")}`,
+      takeType,
+      status: "counting",
+      lines: chosen.map((b) => ({
+        id: uid("stl"),
+        productId: b.productId,
+        batchId: b.id,
+        systemQty: b.qtyOnHand,
+        countedQty: null,
+      })),
+    };
+    this.stockTakes.unshift(take);
+    this.emit();
+    return take;
+  }
+
+  setStockTakeCount(actor: Actor, takeId: string, lineId: string, counted: number) {
+    const take = this.stockTakes.find((t) => t.id === takeId);
+    if (!take) throw new Error("Stock-take not found");
+    this.ensureSite(actor, take.site);
+    this.requireClaim(actor, "stock_take", takeId);
+    const line = take.lines.find((l) => l.id === lineId);
+    if (!line) throw new Error("Line not found");
+    line.countedQty = counted;
+    this.emit();
+  }
+
+  submitStockTakeVariances(actor: Actor, takeId: string) {
+    const take = this.stockTakes.find((t) => t.id === takeId);
+    if (!take) throw new Error("Stock-take not found");
+    this.ensureSite(actor, take.site);
+    take.status = "variance_pending";
+    this.emit();
+  }
+
+  approveStockTake(actor: Actor, takeId: string) {
+    if (!canApproveShortPick(actor.role)) throw new Error("Supervisor approval required for variances.");
+    const take = this.stockTakes.find((t) => t.id === takeId);
+    if (!take) throw new Error("Stock-take not found");
+    this.ensureSite(actor, take.site);
+    for (const line of take.lines) {
+      if (line.countedQty === null || !line.batchId) continue;
+      const batch = this.batches.find((b) => b.id === line.batchId);
+      if (!batch) continue;
+      const variance = line.countedQty - line.systemQty;
+      if (variance === 0) continue;
+      batch.qtyOnHand = line.countedQty;
+      batch.version += 1;
+      this.movements.unshift({
+        id: uid("mv"),
+        site: take.site,
+        type: "ADJUST",
+        reference: take.number,
+        at: nowIso(),
+        who: actor.name,
+        lines: [{ productId: line.productId, qty: variance, batchId: batch.id }],
+      });
+    }
+    take.status = "posted";
+    const claim = this.claims.find((c) => c.claimableType === "stock_take" && c.claimableId === takeId && c.status === "active");
+    if (claim) claim.status = "released";
+    this.emit();
+  }
+
+  buildDeliveryNote(order: SchoolOrder) {
+    const rows = order.lines
+      .filter((l) => l.qtyPicked > 0)
+      .map((l) => {
+        const product = this.products.find((p) => p.id === l.productId)!;
+        return `<tr><td>${product.name}</td><td>${l.qtyPicked}</td><td>${product.unit}</td></tr>`;
+      })
+      .join("");
+    return `<!doctype html><html><head><title>${order.number}</title>
+      <style>body{font-family:Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-top:16px}
+      th,td{border:1px solid #ccc;padding:8px;text-align:left}h1{color:#0B5E38}</style></head>
+      <body><h1>Depot delivery note</h1>
+      <p><strong>${order.number}</strong> · ${order.schoolName} · ${order.site}</p>
+      <p>Learners: ${order.learnerCount} · Feeding days: ${order.feedingDays}</p>
+      <table><thead><tr><th>Product</th><th>Qty</th><th>Unit</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <p style="margin-top:48px">School signature: ______________________</p>
+      <p>Driver signature: ______________________</p>
+      </body></html>`;
+  }
+}
+
+export const warehouseStore = new DepotWarehouseStore();
+
+export function actorFromSession(session: {
+  profile: { id: string; full_name: string; siteCode: SiteCode | null };
+  role: DepotRole;
+  sessionId: string;
+}): Actor {
+  return {
+    id: session.profile.id,
+    name: session.profile.full_name,
+    role: session.role,
+    siteCode: session.profile.siteCode,
+    sessionId: session.sessionId,
+  };
+}

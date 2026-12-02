@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
+import { DEMO_USERS } from "@/lib/depot-demo-data";
+import { startDemoSession } from "@/lib/depot-warehouse/session";
 
 export function LoginPage({ reason }: { reason?: string }) {
   const navigate = useNavigate();
@@ -15,6 +17,18 @@ export function LoginPage({ reason }: { reason?: string }) {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  const demoUsers = DEMO_USERS.filter((u) => u.status === "active").slice(0, 5);
+
+  async function handleDemoSignIn(userId: string) {
+    setErrorMessage("");
+    const session = startDemoSession(userId);
+    if (!session) {
+      setErrorMessage("That demo account is not available.");
+      return;
+    }
+    await navigate({ to: session.role === "finance" ? "/accounting/suppliers" : "/dashboard" });
+  }
 
   async function handleEmailSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -137,7 +151,29 @@ export function LoginPage({ reason }: { reason?: string }) {
           </Button>
         </div>
 
-        <p className="mt-6 border-t border-border/60 pt-4 text-center text-sm text-muted-foreground">
+        <div className="mt-6 border-t border-border/60 pt-4">
+          <p className="text-center text-xs font-bold uppercase text-muted-foreground">Demo warehouse access</p>
+          <p className="mt-1 text-center text-sm text-muted-foreground">
+            Use while live profiles are being seeded (Phase 1).
+          </p>
+          <div className="mt-3 grid gap-2">
+            {demoUsers.map((user) => (
+              <Button
+                key={user.id}
+                type="button"
+                variant="secondary"
+                className="h-10 w-full justify-between text-left"
+                disabled={isLoading}
+                onClick={() => void handleDemoSignIn(user.id)}
+              >
+                <span>{user.name}</span>
+                <span className="text-xs text-muted-foreground">{user.role.replace("_", " ")}</span>
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <p className="mt-6 text-center text-sm text-muted-foreground">
           Need access? Ask the Depot owner to invite you.
         </p>
       </section>
