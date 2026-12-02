@@ -68,12 +68,37 @@ export const DEMO_SCHOOLS: DemoSchool[] = [
   { id: "school-011", name: "Sakhisizwe Primary", emis: "900000011", area: "Kariega", site: "PE", learners: 301, frequency: "monthly", days: ["Wed"], status: "disabled", history: [{ term: "Term 2 · 2026", count: 301, changedBy: "Thabo Mokoena", date: "09 Apr 2026" }] },
 ];
 
+/** Shared 29-line tender catalogue (§25.4). Reorder points are per-site in the warehouse store. */
 export const DEMO_PRODUCTS = [
-  { name: "Maize meal · 12.5 kg", sku: "TND-MEAL-125", category: "Staples", unit: "bag", stock: 186, reorder: 60, site: "EL" as SiteCode },
-  { name: "Parboiled rice · 10 kg", sku: "TND-RICE-10", category: "Staples", unit: "bag", stock: 74, reorder: 50, site: "EL" as SiteCode },
-  { name: "Sugar beans · 5 kg", sku: "TND-BEAN-05", category: "Protein", unit: "bag", stock: 28, reorder: 36, site: "EL" as SiteCode },
-  { name: "Fortified soya mince · 2 kg", sku: "TND-SOYA-02", category: "Protein", unit: "pack", stock: 92, reorder: 40, site: "PE" as SiteCode },
-  { name: "Sunflower oil · 2 L", sku: "TND-OIL-02", category: "Cooking", unit: "bottle", stock: 112, reorder: 48, site: "PE" as SiteCode },
+  { name: "Maize meal · 12.5 kg", sku: "TND-MEAL-125", category: "Staples", unit: "bag", packSize: 12.5, ration: 0.05, vatStatus: "standard" as const, reorderEL: 60, reorderPE: 55 },
+  { name: "Parboiled rice · 10 kg", sku: "TND-RICE-10", category: "Staples", unit: "bag", packSize: 10, ration: 0.04, vatStatus: "standard" as const, reorderEL: 50, reorderPE: 48 },
+  { name: "Samp · 12.5 kg", sku: "TND-SAMP-125", category: "Staples", unit: "bag", packSize: 12.5, ration: 0.04, vatStatus: "standard" as const, reorderEL: 40, reorderPE: 40 },
+  { name: "Cake flour · 12.5 kg", sku: "TND-FLOUR-125", category: "Staples", unit: "bag", packSize: 12.5, ration: 0.03, vatStatus: "standard" as const, reorderEL: 36, reorderPE: 36 },
+  { name: "Sugar beans · 5 kg", sku: "TND-BEAN-05", category: "Protein", unit: "bag", packSize: 5, ration: 0.02, vatStatus: "standard" as const, reorderEL: 36, reorderPE: 34 },
+  { name: "Sugar beans · 10 kg", sku: "TND-BEAN-10", category: "Protein", unit: "bag", packSize: 10, ration: 0.02, vatStatus: "standard" as const, reorderEL: 24, reorderPE: 24 },
+  { name: "Fortified soya mince · 2 kg", sku: "TND-SOYA-02", category: "Protein", unit: "pack", packSize: 2, ration: 0.015, vatStatus: "standard" as const, reorderEL: 40, reorderPE: 40 },
+  { name: "Pilchards in tomato · 400 g", sku: "TND-FISH-400", category: "Protein", unit: "tin", packSize: 0.4, ration: 0.03, vatStatus: "standard" as const, reorderEL: 80, reorderPE: 80 },
+  { name: "Peanut butter · 800 g", sku: "TND-PB-800", category: "Protein", unit: "jar", packSize: 0.8, ration: 0.01, vatStatus: "standard" as const, reorderEL: 48, reorderPE: 48 },
+  { name: "Full cream milk powder · 1 kg", sku: "TND-MILK-1", category: "Dairy", unit: "pack", packSize: 1, ration: 0.02, vatStatus: "standard" as const, reorderEL: 40, reorderPE: 40 },
+  { name: "Sunflower oil · 2 L", sku: "TND-OIL-02", category: "Cooking", unit: "bottle", packSize: 2, ration: 0.01, vatStatus: "standard" as const, reorderEL: 48, reorderPE: 48 },
+  { name: "Sunflower oil · 5 L", sku: "TND-OIL-05", category: "Cooking", unit: "bottle", packSize: 5, ration: 0.01, vatStatus: "standard" as const, reorderEL: 24, reorderPE: 24 },
+  { name: "Iodated salt · 1 kg", sku: "TND-SALT-1", category: "Cooking", unit: "pack", packSize: 1, ration: 0.005, vatStatus: "zero" as const, reorderEL: 30, reorderPE: 30 },
+  { name: "White sugar · 2.5 kg", sku: "TND-SUGAR-25", category: "Cooking", unit: "bag", packSize: 2.5, ration: 0.01, vatStatus: "standard" as const, reorderEL: 40, reorderPE: 40 },
+  { name: "Tomato paste · 410 g", sku: "TND-TOM-410", category: "Cooking", unit: "tin", packSize: 0.41, ration: 0.01, vatStatus: "standard" as const, reorderEL: 60, reorderPE: 60 },
+  { name: "Vegetable soup mix · 1 kg", sku: "TND-SOUP-1", category: "Cooking", unit: "pack", packSize: 1, ration: 0.01, vatStatus: "standard" as const, reorderEL: 36, reorderPE: 36 },
+  { name: "Dehydrated mixed vegetables · 1 kg", sku: "TND-VEG-1", category: "Vegetables", unit: "pack", packSize: 1, ration: 0.02, vatStatus: "standard" as const, reorderEL: 40, reorderPE: 40 },
+  { name: "Canned baked beans · 410 g", sku: "TND-BB-410", category: "Protein", unit: "tin", packSize: 0.41, ration: 0.03, vatStatus: "standard" as const, reorderEL: 100, reorderPE: 100 },
+  { name: "Canned mixed vegetables · 410 g", sku: "TND-CVEG-410", category: "Vegetables", unit: "tin", packSize: 0.41, ration: 0.02, vatStatus: "standard" as const, reorderEL: 80, reorderPE: 80 },
+  { name: "Canned peaches · 410 g", sku: "TND-PEACH-410", category: "Fruit", unit: "tin", packSize: 0.41, ration: 0.02, vatStatus: "standard" as const, reorderEL: 60, reorderPE: 60 },
+  { name: "Canned pears · 410 g", sku: "TND-PEAR-410", category: "Fruit", unit: "tin", packSize: 0.41, ration: 0.02, vatStatus: "standard" as const, reorderEL: 60, reorderPE: 60 },
+  { name: "Instant yeast · 500 g", sku: "TND-YEAST-500", category: "Baking", unit: "pack", packSize: 0.5, ration: 0.002, vatStatus: "standard" as const, reorderEL: 20, reorderPE: 20 },
+  { name: "Baking powder · 1 kg", sku: "TND-BAKE-1", category: "Baking", unit: "pack", packSize: 1, ration: 0.002, vatStatus: "standard" as const, reorderEL: 20, reorderPE: 20 },
+  { name: "Tea bags · 100s", sku: "TND-TEA-100", category: "Beverages", unit: "box", packSize: 1, ration: 0.01, vatStatus: "standard" as const, reorderEL: 40, reorderPE: 40 },
+  { name: "Coffee chicory blend · 750 g", sku: "TND-COFFEE-750", category: "Beverages", unit: "tin", packSize: 0.75, ration: 0.005, vatStatus: "standard" as const, reorderEL: 24, reorderPE: 24 },
+  { name: "Jam apricot · 900 g", sku: "TND-JAM-900", category: "Spreads", unit: "jar", packSize: 0.9, ration: 0.01, vatStatus: "standard" as const, reorderEL: 36, reorderPE: 36 },
+  { name: "Margarine · 1 kg", sku: "TND-MARG-1", category: "Dairy", unit: "tub", packSize: 1, ration: 0.01, vatStatus: "standard" as const, reorderEL: 40, reorderPE: 40 },
+  { name: "Eggs · tray 30", sku: "TND-EGG-30", category: "Protein", unit: "tray", packSize: 30, ration: 0.05, vatStatus: "zero" as const, reorderEL: 20, reorderPE: 20 },
+  { name: "Fresh bread rolls · pack 6", sku: "TND-ROLL-6", category: "Bakery", unit: "pack", packSize: 6, ration: 0.5, vatStatus: "zero" as const, reorderEL: 50, reorderPE: 50 },
 ];
 
 export const UNMAPPED_BARCODES = [

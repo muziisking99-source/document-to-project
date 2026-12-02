@@ -123,9 +123,62 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+export type ChartAccount = {
+  id: string;
+  code: string;
+  name: string;
+  type: "asset" | "liability" | "equity" | "income" | "expense";
+  active: boolean;
+};
+
+export type BankMatchRule = {
+  id: string;
+  pattern: string;
+  kind: "supplier" | "fee" | "reference";
+  note: string;
+};
+
+export type BudgetLine = {
+  id: string;
+  site: SiteCode | "ALL";
+  category: string;
+  year: number;
+  month: number;
+  amount: number;
+};
+
+export type FnbAccount = {
+  accountName: string;
+  accountNumber: string;
+  branchCode: string;
+};
+
 class DepotAccountingStore {
   poRequireTwo = false;
   paymentDualApprovalLocked = true;
+  fnbAccount: FnbAccount = {
+    accountName: "Depot School Food Warehousing",
+    accountNumber: "62800011122",
+    branchCode: "250655",
+  };
+  chartOfAccounts: ChartAccount[] = [
+    { id: "coa-1", code: "1000", name: "Bank — FNB", type: "asset", active: true },
+    { id: "coa-2", code: "1200", name: "Inventory", type: "asset", active: true },
+    { id: "coa-3", code: "2000", name: "Accounts payable", type: "liability", active: true },
+    { id: "coa-4", code: "2200", name: "VAT control", type: "liability", active: true },
+    { id: "coa-5", code: "4000", name: "DOE claim income", type: "income", active: true },
+    { id: "coa-6", code: "5000", name: "Food purchases", type: "expense", active: true },
+    { id: "coa-7", code: "5100", name: "Warehouse expenses", type: "expense", active: true },
+  ];
+  vatRates = [{ id: "vat-std", name: "Standard", rate: 0.15, active: true }];
+  matchRules: BankMatchRule[] = [
+    { id: "mr-1", pattern: "BANK CHARGE", kind: "fee", note: "FNB fees" },
+    { id: "mr-2", pattern: "Eastern Cape", kind: "supplier", note: "EC Foods" },
+  ];
+  budgets: BudgetLine[] = [
+    { id: "bud-1", site: "EL", category: "Food purchases", year: 2026, month: 3, amount: 250000 },
+    { id: "bud-2", site: "PE", category: "Food purchases", year: 2026, month: 3, amount: 220000 },
+  ];
   suppliers: Supplier[] = [
     {
       id: "sup-1",
@@ -183,6 +236,33 @@ class DepotAccountingStore {
 
   private log(actor: Actor, action: string, record: string) {
     this.audit.unshift({ id: uid("aa"), at: nowIso(), who: actor.name, action, record });
+    void import("@/lib/depot-live/persist").then(({ persistAuditLog }) =>
+      persistAuditLog({
+        actorId: actor.id,
+        action,
+        recordType: "accounting",
+        recordId: record,
+        siteCode: actor.siteCode,
+        oldValues: null,
+        newValues: { who: actor.name },
+      }),
+    );
+  }
+
+  hydrateSuppliers(rows: Supplier[]) {
+    this.suppliers = rows;
+    this.emit();
+  }
+
+  hydratePeriods(rows: PeriodLock[]) {
+    this.periods = rows;
+    this.emit();
+  }
+
+  hydrateCompany(input: { poRequireTwo?: boolean; fnbAccount?: FnbAccount }) {
+    if (typeof input.poRequireTwo === "boolean") this.poRequireTwo = input.poRequireTwo;
+    if (input.fnbAccount) this.fnbAccount = { ...input.fnbAccount };
+    this.emit();
   }
 
   private ensureAccounting(actor: Actor) {
@@ -211,6 +291,128 @@ class DepotAccountingStore {
     this.poRequireTwo = value;
     this.log(actor, "po_require_two", String(value));
     this.emit();
+  }
+
+  /** Dual-approval for payments cannot be turned off (§25.6). */
+  setPaymentDualApproval(_actor: Actor, _value: boolean): never {
+    throw new Error("Payment dual-approval cannot be turned off.");
+  }
+
+  updateFnbAccount(actor: Actor, next: FnbAccount) {
+    if (actor.role !== "owner") throw new Error("Only the Owner can edit the shared FNB account.");
+    this.fnbAccount = { ...next };
+    this.log(actor, "fnb_account_update", next.accountNumber);
+    this.emit();
+  }
+
+  upsertChartAccount(actor: Actor, input: { id?: string; code: string; name: string; type: ChartAccount["type"] }) {
+    this.ensureAccounting(actor);
+    if (input.id) {
+      const row = this.chartOfAccounts.find((a) => a.id === input.id);
+      if (!row) throw new Error("Account not found");
+      row.code = input.code;
+      row.name = input.name;
+      row.type = input.type;
+      this.log(actor, "coa_update", `${row.code} ${row.name}`);
+    } else {
+      this.chartOfAccounts.push({
+        id: uid("coa"),
+        code: input.code,
+        name: input.name,
+        type: input.type,
+        active: true,
+      });
+      this.log(actor, "coa_add", `${input.code} ${input.name}`);
+    }
+    this.emit();
+  }
+
+  deactivateChartAccount(actor: Actor, accountId: string) {
+    this.ensureAccounting(actor);
+    const row = this.chartOfAccounts.find((a) => a.id === accountId);
+    if (!row) throw new Error("Account not found");
+    row.active = false;
+    this.log(actor, "coa_deactivate", `${row.code} ${row.name}`);
+    this.emit();
+  }
+
+  upsertMatchRule(actor: Actor, input: { id?: string; pattern: string; kind: BankMatchRule["kind"]; note: string }) {
+    this.ensureAccounting(actor);
+    if (input.id) {
+      const row = this.matchRules.find((r) => r.id === input.id);
+      if (!row) throw new Error("Rule not found");
+      Object.assign(row, { pattern: input.pattern, kind: input.kind, note: input.note });
+      this.log(actor, "match_rule_update", input.pattern);
+    } else {
+      this.matchRules.push({ id: uid("mr"), ...input });
+      this.log(actor, "match_rule_add", input.pattern);
+    }
+    this.emit();
+  }
+
+  upsertBudget(
+    actor: Actor,
+    input: { id?: string; site: SiteCode | "ALL"; category: string; year: number; month: number; amount: number },
+  ) {
+    this.ensureAccounting(actor);
+    if (input.id) {
+      const row = this.budgets.find((b) => b.id === input.id);
+      if (!row) throw new Error("Budget not found");
+      Object.assign(row, input);
+      this.log(actor, "budget_update", `${input.category} ${input.site}`);
+    } else {
+      this.budgets.push({ id: uid("bud"), ...input });
+      this.log(actor, "budget_add", `${input.category} ${input.site}`);
+    }
+    this.emit();
+  }
+
+  setSupplierStatus(actor: Actor, supplierId: string, status: "active" | "disabled") {
+    this.ensureAccounting(actor);
+    const supplier = this.suppliers.find((s) => s.id === supplierId);
+    if (!supplier) throw new Error("Supplier not found");
+    supplier.status = status;
+    this.log(actor, status === "disabled" ? "supplier_disable" : "supplier_enable", supplier.name);
+    this.emit();
+  }
+
+  upsertSupplier(
+    actor: Actor,
+    input: {
+      id?: string;
+      name: string;
+      vatNumber: string;
+      bankName: string;
+      branchCode: string;
+      accountNumber: string;
+      accountName: string;
+    },
+  ) {
+    this.ensureAccounting(actor);
+    if (input.id) {
+      const supplier = this.suppliers.find((s) => s.id === input.id);
+      if (!supplier) throw new Error("Supplier not found");
+      supplier.name = input.name;
+      supplier.vatNumber = input.vatNumber;
+      this.log(actor, "supplier_update", supplier.name);
+      this.emit();
+      return supplier;
+    }
+    const supplier: Supplier = {
+      id: uid("sup"),
+      name: input.name,
+      vatNumber: input.vatNumber,
+      bankName: input.bankName,
+      branchCode: input.branchCode,
+      accountNumber: input.accountNumber,
+      accountName: input.accountName,
+      status: "active",
+      pendingBank: null,
+    };
+    this.suppliers.unshift(supplier);
+    this.log(actor, "supplier_create", supplier.name);
+    this.emit();
+    return supplier;
   }
 
   setPoApprovers(actor: Actor, profileIds: string[]) {

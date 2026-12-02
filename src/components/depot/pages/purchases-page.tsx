@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useDepotShell } from "@/components/depot/app-shell";
+import { CommentThread } from "@/components/depot/comment-thread";
 import { StatusPill } from "@/components/depot/status-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -102,6 +103,8 @@ export function PurchasesPage() {
           {orders.length === 0 && <li className="px-4 py-6 text-sm text-muted-foreground">No POs yet.</li>}
         </ul>
       </section>
+
+      {orders[0] && <CommentThread recordType="po" recordId={orders[0].id} site={orders[0].site} />}
     </div>
   );
 }

@@ -27,7 +27,14 @@ import { Route as AppAccountingPaymentsRouteImport } from './routes/_app/account
 import { Route as AppAccountingSetupRouteImport } from './routes/_app/accounting/setup'
 import { Route as AppAccountingSuppliersRouteImport } from './routes/_app/accounting/suppliers'
 import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
+import { Route as AppAdminAccountingRouteImport } from './routes/_app/admin/accounting'
+import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
+import { Route as AppAdminBrandingRouteImport } from './routes/_app/admin/branding'
+import { Route as AppAdminNotificationsRouteImport } from './routes/_app/admin/notifications'
+import { Route as AppAdminProductsRouteImport } from './routes/_app/admin/products'
 import { Route as AppAdminSchoolsRouteImport } from './routes/_app/admin/schools'
+import { Route as AppAdminSitesRouteImport } from './routes/_app/admin/sites'
+import { Route as AppAdminSuppliersRouteImport } from './routes/_app/admin/suppliers'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 
 const IndexRoute = IndexRouteImport.update({
@@ -119,9 +126,44 @@ const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
   path: '/admin/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminAccountingRoute = AppAdminAccountingRouteImport.update({
+  id: '/admin/accounting',
+  path: '/admin/accounting',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
+  id: '/admin/audit',
+  path: '/admin/audit',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminBrandingRoute = AppAdminBrandingRouteImport.update({
+  id: '/admin/branding',
+  path: '/admin/branding',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminNotificationsRoute = AppAdminNotificationsRouteImport.update({
+  id: '/admin/notifications',
+  path: '/admin/notifications',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminProductsRoute = AppAdminProductsRouteImport.update({
+  id: '/admin/products',
+  path: '/admin/products',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminSchoolsRoute = AppAdminSchoolsRouteImport.update({
   id: '/admin/schools',
   path: '/admin/schools',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminSitesRoute = AppAdminSitesRouteImport.update({
+  id: '/admin/sites',
+  path: '/admin/sites',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminSuppliersRoute = AppAdminSuppliersRouteImport.update({
+  id: '/admin/suppliers',
+  path: '/admin/suppliers',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
@@ -147,7 +189,14 @@ export interface FileRoutesByFullPath {
   '/accounting/payments': typeof AppAccountingPaymentsRoute
   '/accounting/setup': typeof AppAccountingSetupRoute
   '/accounting/suppliers': typeof AppAccountingSuppliersRoute
+  '/admin/accounting': typeof AppAdminAccountingRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/branding': typeof AppAdminBrandingRoute
+  '/admin/notifications': typeof AppAdminNotificationsRoute
+  '/admin/products': typeof AppAdminProductsRoute
   '/admin/schools': typeof AppAdminSchoolsRoute
+  '/admin/sites': typeof AppAdminSitesRoute
+  '/admin/suppliers': typeof AppAdminSuppliersRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/admin/': typeof AppAdminIndexRoute
 }
@@ -168,7 +217,14 @@ export interface FileRoutesByTo {
   '/accounting/payments': typeof AppAccountingPaymentsRoute
   '/accounting/setup': typeof AppAccountingSetupRoute
   '/accounting/suppliers': typeof AppAccountingSuppliersRoute
+  '/admin/accounting': typeof AppAdminAccountingRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/branding': typeof AppAdminBrandingRoute
+  '/admin/notifications': typeof AppAdminNotificationsRoute
+  '/admin/products': typeof AppAdminProductsRoute
   '/admin/schools': typeof AppAdminSchoolsRoute
+  '/admin/sites': typeof AppAdminSitesRoute
+  '/admin/suppliers': typeof AppAdminSuppliersRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/admin': typeof AppAdminIndexRoute
 }
@@ -191,7 +247,14 @@ export interface FileRoutesById {
   '/_app/accounting/payments': typeof AppAccountingPaymentsRoute
   '/_app/accounting/setup': typeof AppAccountingSetupRoute
   '/_app/accounting/suppliers': typeof AppAccountingSuppliersRoute
+  '/_app/admin/accounting': typeof AppAdminAccountingRoute
+  '/_app/admin/audit': typeof AppAdminAuditRoute
+  '/_app/admin/branding': typeof AppAdminBrandingRoute
+  '/_app/admin/notifications': typeof AppAdminNotificationsRoute
+  '/_app/admin/products': typeof AppAdminProductsRoute
   '/_app/admin/schools': typeof AppAdminSchoolsRoute
+  '/_app/admin/sites': typeof AppAdminSitesRoute
+  '/_app/admin/suppliers': typeof AppAdminSuppliersRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/admin/': typeof AppAdminIndexRoute
 }
@@ -214,7 +277,14 @@ export interface FileRouteTypes {
     | '/accounting/payments'
     | '/accounting/setup'
     | '/accounting/suppliers'
+    | '/admin/accounting'
+    | '/admin/audit'
+    | '/admin/branding'
+    | '/admin/notifications'
+    | '/admin/products'
     | '/admin/schools'
+    | '/admin/sites'
+    | '/admin/suppliers'
     | '/admin/users'
     | '/admin/'
   fileRoutesByTo: FileRoutesByTo
@@ -235,7 +305,14 @@ export interface FileRouteTypes {
     | '/accounting/payments'
     | '/accounting/setup'
     | '/accounting/suppliers'
+    | '/admin/accounting'
+    | '/admin/audit'
+    | '/admin/branding'
+    | '/admin/notifications'
+    | '/admin/products'
     | '/admin/schools'
+    | '/admin/sites'
+    | '/admin/suppliers'
     | '/admin/users'
     | '/admin'
   id:
@@ -257,7 +334,14 @@ export interface FileRouteTypes {
     | '/_app/accounting/payments'
     | '/_app/accounting/setup'
     | '/_app/accounting/suppliers'
+    | '/_app/admin/accounting'
+    | '/_app/admin/audit'
+    | '/_app/admin/branding'
+    | '/_app/admin/notifications'
+    | '/_app/admin/products'
     | '/_app/admin/schools'
+    | '/_app/admin/sites'
+    | '/_app/admin/suppliers'
     | '/_app/admin/users'
     | '/_app/admin/'
   fileRoutesById: FileRoutesById
@@ -396,11 +480,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/accounting': {
+      id: '/_app/admin/accounting'
+      path: '/admin/accounting'
+      fullPath: '/admin/accounting'
+      preLoaderRoute: typeof AppAdminAccountingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/audit': {
+      id: '/_app/admin/audit'
+      path: '/admin/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AppAdminAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/branding': {
+      id: '/_app/admin/branding'
+      path: '/admin/branding'
+      fullPath: '/admin/branding'
+      preLoaderRoute: typeof AppAdminBrandingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/notifications': {
+      id: '/_app/admin/notifications'
+      path: '/admin/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof AppAdminNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/products': {
+      id: '/_app/admin/products'
+      path: '/admin/products'
+      fullPath: '/admin/products'
+      preLoaderRoute: typeof AppAdminProductsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/schools': {
       id: '/_app/admin/schools'
       path: '/admin/schools'
       fullPath: '/admin/schools'
       preLoaderRoute: typeof AppAdminSchoolsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/sites': {
+      id: '/_app/admin/sites'
+      path: '/admin/sites'
+      fullPath: '/admin/sites'
+      preLoaderRoute: typeof AppAdminSitesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/suppliers': {
+      id: '/_app/admin/suppliers'
+      path: '/admin/suppliers'
+      fullPath: '/admin/suppliers'
+      preLoaderRoute: typeof AppAdminSuppliersRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/admin/users': {
@@ -428,7 +561,14 @@ interface AppRouteChildren {
   AppAccountingPaymentsRoute: typeof AppAccountingPaymentsRoute
   AppAccountingSetupRoute: typeof AppAccountingSetupRoute
   AppAccountingSuppliersRoute: typeof AppAccountingSuppliersRoute
+  AppAdminAccountingRoute: typeof AppAdminAccountingRoute
+  AppAdminAuditRoute: typeof AppAdminAuditRoute
+  AppAdminBrandingRoute: typeof AppAdminBrandingRoute
+  AppAdminNotificationsRoute: typeof AppAdminNotificationsRoute
+  AppAdminProductsRoute: typeof AppAdminProductsRoute
   AppAdminSchoolsRoute: typeof AppAdminSchoolsRoute
+  AppAdminSitesRoute: typeof AppAdminSitesRoute
+  AppAdminSuppliersRoute: typeof AppAdminSuppliersRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminIndexRoute: typeof AppAdminIndexRoute
 }
@@ -448,7 +588,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountingPaymentsRoute: AppAccountingPaymentsRoute,
   AppAccountingSetupRoute: AppAccountingSetupRoute,
   AppAccountingSuppliersRoute: AppAccountingSuppliersRoute,
+  AppAdminAccountingRoute: AppAdminAccountingRoute,
+  AppAdminAuditRoute: AppAdminAuditRoute,
+  AppAdminBrandingRoute: AppAdminBrandingRoute,
+  AppAdminNotificationsRoute: AppAdminNotificationsRoute,
+  AppAdminProductsRoute: AppAdminProductsRoute,
   AppAdminSchoolsRoute: AppAdminSchoolsRoute,
+  AppAdminSitesRoute: AppAdminSitesRoute,
+  AppAdminSuppliersRoute: AppAdminSuppliersRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminIndexRoute: AppAdminIndexRoute,
 }

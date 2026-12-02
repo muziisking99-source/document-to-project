@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { AdminTabs } from "@/components/depot/admin-tabs";
+import { useDepotShell } from "@/components/depot/app-shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useAdminStore } from "@/hooks/use-admin-store";
+import { useDepotAuth } from "@/lib/depot-auth-context";
+import { adminActorFromSession } from "@/lib/depot-admin/store";
+import type { SiteCode } from "@/lib/depot-demo-data";
+
+export function AdminNotificationsPage() {
+  const session = useDepotAuth();
+  const { role } = useDepotShell();
+  const store = useAdminStore();
+  const actor = adminActorFromSession(session);
+  const isOwner = role === "owner";
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [site, setSite] = useState<SiteCode | "ALL">(session.profile.siteCode ?? "EL");
+
+  return (
+    <div className="depot-page-in space-y-4">
+      <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <h1 className="text-lg font-semibold">Admin · Notifications</h1>
+        <AdminTabs />
+        <p className="text-sm text-muted-foreground">
+          Templates and defaults only — WhatsApp/email sending comes in Phase 5. Announcements are in-app for now.
+        </p>
+      </section>
+
+      {isOwner && (
+        <>
+          <section className="glass-panel space-y-3 rounded-2xl p-4">
+            <h2 className="text-sm font-semibold">Default alert rules</h2>
+            <label>
+              <span className="depot-field-label">Near-expiry window (days)</span>
+              <Input
+                type="number"
+                value={store.alertDefaults.nearExpiryDays}
+                onChange={(e) => store.updateAlertDefaults(actor, { nearExpiryDays: Number(e.target.value) })}
+              />
+            </label>
+          </section>
+
+          <section className="glass-table overflow-hidden rounded-2xl">
+            <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Templates</div>
+            <ul className="divide-y divide-border/60">
+              {store.templates.map((t) => (
+                <li key={t.id} className="space-y-2 px-4 py-3 text-sm">
+                  <p className="font-medium">
+                    {t.alertType} · {t.channel}
+                  </p>
+                  <Input
+                    value={t.subject}
+                    onChange={(e) => store.updateTemplate(actor, t.id, { subject: e.target.value })}
+                  />
+                  <Input value={t.body} onChange={(e) => store.updateTemplate(actor, t.id, { body: e.target.value })} />
+                  <p className="text-muted-foreground">Deep link: {t.deepLinkPath}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+
+      <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <h2 className="text-sm font-semibold">Announcements</h2>
+        <Input placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Input placeholder="Body" value={body} onChange={(e) => setBody(e.target.value)} />
+        <select
+          className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+          value={site}
+          onChange={(e) => setSite(e.target.value as SiteCode | "ALL")}
+        >
+          {isOwner && <option value="ALL">All staff</option>}
+          <option value="EL">East London</option>
+          <option value="PE">Port Elizabeth</option>
+        </select>
+        <Button
+          type="button"
+          onClick={() => {
+            try {
+              store.postAnnouncement(actor, { title, body, site });
+              toast.success("Announcement posted");
+              setTitle("");
+              setBody("");
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : "Failed");
+            }
+          }}
+        >
+          Post announcement
+        </Button>
+        <ul className="space-y-2 text-sm">
+          {store.announcements.map((a) => (
+            <li key={a.id} className="rounded-lg border border-border px-3 py-2">
+              <p className="font-medium">
+                {a.title} · {a.site}
+              </p>
+              <p className="text-muted-foreground">
+                {a.body} — {a.postedBy}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}

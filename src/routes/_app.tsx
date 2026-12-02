@@ -3,6 +3,8 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/depot/app-shell";
 import { canAccessDepotPath } from "@/lib/depot-access";
 import { DepotAuthProvider } from "@/lib/depot-auth-context";
+import { hydrateDepotFromLive } from "@/lib/depot-live/hydrate";
+import { setDepotLiveMode } from "@/lib/depot-live/mode";
 import { loadDepotSession } from "@/lib/depot-warehouse/session";
 
 export const Route = createFileRoute("/_app")({
@@ -14,6 +16,10 @@ export const Route = createFileRoute("/_app")({
         search: { reason: "signed-out" },
       });
     }
+    setDepotLiveMode(session.mode);
+    if (session.mode === "live") {
+      await hydrateDepotFromLive(session);
+    }
     if (!canAccessDepotPath(session.role, location.pathname)) {
       throw redirect({
         to: session.role === "finance" ? "/accounting/suppliers" : "/dashboard",
@@ -23,6 +29,7 @@ export const Route = createFileRoute("/_app")({
   },
   component: AuthenticatedLayout,
 });
+
 
 function AuthenticatedLayout() {
   const { depotSession } = Route.useRouteContext();

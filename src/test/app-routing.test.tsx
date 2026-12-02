@@ -39,5 +39,25 @@ describe("App routing", () => {
       expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
     }
   });
+
+  it("registers Phase 3 admin routes", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    for (const path of [
+      "/admin",
+      "/admin/users",
+      "/admin/sites",
+      "/admin/schools",
+      "/admin/products",
+      "/admin/suppliers",
+      "/admin/accounting",
+      "/admin/notifications",
+      "/admin/branding",
+      "/admin/audit",
+    ]) {
+      const matches = router.matchRoutes(path);
+      expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+    }
+  });
 });
+
 

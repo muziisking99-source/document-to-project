@@ -4,6 +4,7 @@ import { jsPDF } from "jspdf";
 
 import { useDepotShell } from "@/components/depot/app-shell";
 import { ClaimControls } from "@/components/depot/claim-controls";
+import { CommentThread } from "@/components/depot/comment-thread";
 import { ScanField } from "@/components/depot/scan-field";
 import { StatusPill } from "@/components/depot/status-pill";
 import { Button } from "@/components/ui/button";
@@ -356,6 +357,8 @@ export function PickingPage() {
           )}
         </section>
       </div>
+
+      {active && <CommentThread recordType="order" recordId={active.id} site={active.site} />}
 
       <section className="glass-table rounded-2xl p-4">
         <h2 className="text-sm font-semibold">Back-orders</h2>

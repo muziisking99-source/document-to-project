@@ -40,6 +40,9 @@ import { canAccessDepotPath, availableSiteScopes, isWarehouseSwitchLocked } from
 import { ROLE_LABELS, SITE_NAMES, type DepotRole, type SiteCode, type SiteScope } from "@/lib/depot-demo-data";
 import { supabase } from "@/integrations/supabase/client";
 import { clearDemoSession } from "@/lib/depot-warehouse/session";
+import { useCommsStore } from "@/hooks/use-comms-store";
+import { useDepotAuth } from "@/lib/depot-auth-context";
+import { commsActorFromSession } from "@/lib/depot-comms/store";
 
 export interface AuthenticatedProfile {
   id: string;
@@ -149,6 +152,12 @@ export function AppShell({
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const session = useDepotAuth();
+  const comms = useCommsStore();
+  const commsActor = commsActorFromSession(session);
+  const unread = comms.unreadCount(profile.id);
+  const myInbox = comms.inboxFor(profile.id).slice(0, 8);
+  const prefs = comms.prefsFor(profile.id);
   const [siteScope, setSiteScope] = useState<SiteScope>(() => availableSiteScopes(role, profile.siteCode)[0] ?? "ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [commandOpen, setCommandOpen] = useState(false);
@@ -354,18 +363,82 @@ export function AppShell({
                     className="relative"
                   >
                     <Bell />
-                    <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-depot-warning" aria-hidden="true" />
+                    {unread > 0 && (
+                      <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-depot-warning" aria-hidden="true" />
+                    )}
                   </Button>
                   {notificationsOpen && (
-                    <div className="glass-panel absolute right-0 top-12 z-30 w-[min(320px,calc(100vw-32px))] rounded-xl p-4">
-                      <div className="flex items-center justify-between">
-                        <p className="font-bold">Notifications</p>
-                        <Button variant="ghost" size="icon" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></Button>
+                    <div className="glass-panel absolute right-0 top-12 z-30 w-[min(360px,calc(100vw-32px))] rounded-xl p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold">Inbox</p>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              comms.markAllRead(commsActor);
+                              toast.success("Marked all read");
+                            }}
+                          >
+                            Mark all read
+                          </Button>
+                          <Button variant="ghost" size="icon" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}>
+                            <X />
+                          </Button>
+                        </div>
                       </div>
-                      <p className="mt-3 text-sm text-muted-foreground">Three barcode scans need a product match.</p>
-                      <Link to="/receiving" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-primary">
-                        Review receiving <ChevronDown className="h-4 w-4 -rotate-90" />
-                      </Link>
+                      <ul className="mt-3 max-h-64 space-y-2 overflow-auto text-sm">
+                        {myInbox.map((item) => (
+                          <li key={item.id} className={`rounded-lg border border-border px-3 py-2 ${item.readAt ? "opacity-70" : ""}`}>
+                            <p className="font-medium">{item.title}</p>
+                            <p className="text-muted-foreground line-clamp-2">{item.body}</p>
+                            <div className="mt-1 flex flex-wrap gap-2">
+                              <Link
+                                to={item.deepLink.split("?")[0] as any}
+                                className="text-xs font-semibold text-primary"
+                                onClick={() => {
+                                  comms.markRead(commsActor, item.id);
+                                  setNotificationsOpen(false);
+                                }}
+                              >
+                                Open
+                              </Link>
+                              {!item.readAt && (
+                                <button
+                                  type="button"
+                                  className="text-xs text-muted-foreground"
+                                  onClick={() => comms.markRead(commsActor, item.id)}
+                                >
+                                  Mark read
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                        {myInbox.length === 0 && (
+                          <li className="text-muted-foreground">No notifications yet.</li>
+                        )}
+                      </ul>
+                      <div className="mt-3 border-t border-border pt-3 text-xs">
+                        <p className="mb-2 font-semibold">My alert preferences</p>
+                        {(
+                          [
+                            ["mentions", "Mentions"],
+                            ["approvals", "Approvals"],
+                            ["alerts", "Alerts"],
+                            ["announcements", "Announcements"],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <label key={key} className="mr-3 inline-flex items-center gap-1">
+                            <input
+                              type="checkbox"
+                              checked={prefs[key]}
+                              onChange={(e) => comms.setPrefs(commsActor, { [key]: e.target.checked })}
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

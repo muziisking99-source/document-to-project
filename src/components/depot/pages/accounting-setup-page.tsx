@@ -15,6 +15,8 @@ export function AccountingSetupPage() {
   const actor = accountingActorFromSession(session);
   const [lockReason, setLockReason] = useState("");
   const [vatPeriod, setVatPeriod] = useState("2026-03");
+  const [newAccount, setNewAccount] = useState({ code: "", name: "" });
+  const [budgetAmount, setBudgetAmount] = useState(10000);
   const vat = store.vat201(vatPeriod);
   const isOwner = session.role === "owner";
 
@@ -23,54 +25,35 @@ export function AccountingSetupPage() {
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Setup</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Finance can view approvers and lock status. Only the Owner locks/unlocks periods or changes the PO two-approver flag. Payment dual-approval cannot be reduced to one person.
+          Finance may edit chart, VAT periods, match rules and budgets. No period lock toggle, payment-rule change, or FNB account edit here.
         </p>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass-panel rounded-2xl p-4 space-y-3">
-          <h2 className="text-sm font-semibold">Approvals</h2>
-          <p className="text-sm">Payment dual-approval: <StatusPill tone="success" label="locked on" /></p>
+        <section className="glass-panel space-y-3 rounded-2xl p-4">
+          <h2 className="text-sm font-semibold">Approvals (view)</h2>
+          <p className="text-sm">
+            Payment dual-approval: <StatusPill tone="success" label="locked on" />
+          </p>
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={store.poRequireTwo}
-              disabled={!isOwner}
-              onChange={(e) => {
-                try {
-                  store.setPoRequireTwo(actor, e.target.checked);
-                } catch (error) {
-                  toast.error(error instanceof Error ? error.message : "Update failed");
-                }
-              }}
-            />
-            Require two named PO approvers
+            <input type="checkbox" checked={store.poRequireTwo} disabled={!isOwner} readOnly={!isOwner} onChange={(e) => isOwner && store.setPoRequireTwo(actor, e.target.checked)} />
+            Require two named PO approvers {isOwner ? "" : "(Owner only)"}
           </label>
-          {isOwner && (
-            <div className="space-y-2">
-              <p className="depot-field-label">PO approver list</p>
-              {DEMO_USERS.filter((u) => u.status === "active" && (u.role === "finance" || u.role === "site_admin" || u.role === "owner")).map(
-                (u) => (
-                  <label key={u.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={store.poApproverIds.includes(u.id)}
-                      onChange={(e) => {
-                        const next = e.target.checked
-                          ? [...store.poApproverIds, u.id]
-                          : store.poApproverIds.filter((id) => id !== u.id);
-                        store.setPoApprovers(actor, next);
-                      }}
-                    />
-                    {u.name} · {u.role}
-                  </label>
-                ),
-              )}
-            </div>
+          {!isOwner && (
+            <ul className="text-sm text-muted-foreground">
+              {store.poApproverIds.map((id) => {
+                const u = DEMO_USERS.find((x) => x.id === id);
+                return <li key={id}>{u?.name ?? id}</li>;
+              })}
+              {store.poApproverIds.length === 0 && <li>No named PO approvers yet</li>}
+            </ul>
           )}
+          <p className="text-sm">
+            FNB (read-only for Finance): {store.fnbAccount.accountName} · {store.fnbAccount.accountNumber}
+          </p>
         </section>
 
-        <section className="glass-panel rounded-2xl p-4 space-y-3">
+        <section className="glass-panel space-y-3 rounded-2xl p-4">
           <h2 className="text-sm font-semibold">Period lock</h2>
           <ul className="space-y-2 text-sm">
             {store.periods.map((p) => (
@@ -86,32 +69,10 @@ export function AccountingSetupPage() {
             <>
               <Input value={lockReason} onChange={(e) => setLockReason(e.target.value)} placeholder="Reason (required)" />
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    try {
-                      store.lockPeriod(actor, 2026, 3, lockReason);
-                      toast.success("March 2026 locked");
-                    } catch (error) {
-                      toast.error(error instanceof Error ? error.message : "Lock failed");
-                    }
-                  }}
-                >
+                <Button type="button" variant="outline" onClick={() => { try { store.lockPeriod(actor, 2026, 3, lockReason); toast.success("Locked"); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } }}>
                   Lock Mar 2026
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    try {
-                      store.unlockPeriod(actor, 2026, 3, lockReason);
-                      toast.success("March 2026 unlocked");
-                    } catch (error) {
-                      toast.error(error instanceof Error ? error.message : "Unlock failed");
-                    }
-                  }}
-                >
+                <Button type="button" variant="outline" onClick={() => { try { store.unlockPeriod(actor, 2026, 3, lockReason); toast.success("Unlocked"); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } }}>
                   Unlock Mar 2026
                 </Button>
               </div>
@@ -122,7 +83,92 @@ export function AccountingSetupPage() {
         </section>
       </div>
 
-      <section className="glass-panel rounded-2xl p-4 space-y-3">
+      <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <h2 className="text-sm font-semibold">Chart of accounts</h2>
+        <ul className="max-h-40 space-y-1 overflow-auto text-sm">
+          {store.chartOfAccounts.map((a) => (
+            <li key={a.id} className="flex items-center justify-between gap-2">
+              <span>
+                {a.code} · {a.name} ({a.type})
+              </span>
+              {a.active && (
+                <Button type="button" size="sm" variant="ghost" onClick={() => { store.deactivateChartAccount(actor, a.id); toast.success("Deactivated"); }}>
+                  Deactivate
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-2">
+          <Input className="max-w-[8rem]" placeholder="Code" value={newAccount.code} onChange={(e) => setNewAccount({ ...newAccount, code: e.target.value })} />
+          <Input className="max-w-xs" placeholder="Name" value={newAccount.name} onChange={(e) => setNewAccount({ ...newAccount, name: e.target.value })} />
+          <Button
+            type="button"
+            onClick={() => {
+              store.upsertChartAccount(actor, { code: newAccount.code, name: newAccount.name, type: "expense" });
+              toast.success("Account added");
+              setNewAccount({ code: "", name: "" });
+            }}
+          >
+            Add account
+          </Button>
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="glass-panel space-y-3 rounded-2xl p-4">
+          <h2 className="text-sm font-semibold">Bank recon match rules</h2>
+          <ul className="space-y-1 text-sm">
+            {store.matchRules.map((r) => (
+              <li key={r.id}>
+                {r.kind}: {r.pattern} — {r.note}
+              </li>
+            ))}
+          </ul>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              store.upsertMatchRule(actor, { pattern: "DOE", kind: "reference", note: "Department receipt" });
+              toast.success("Rule added");
+            }}
+          >
+            Add DOE rule
+          </Button>
+        </section>
+
+        <section className="glass-panel space-y-3 rounded-2xl p-4">
+          <h2 className="text-sm font-semibold">Budgets</h2>
+          <ul className="space-y-1 text-sm">
+            {store.budgets.map((b) => (
+              <li key={b.id}>
+                {b.site} · {b.category}: R{b.amount.toLocaleString()}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <Input type="number" className="max-w-[10rem]" value={budgetAmount} onChange={(e) => setBudgetAmount(Number(e.target.value))} />
+            <Button
+              type="button"
+              onClick={() => {
+                store.upsertBudget(actor, {
+                  site: "EL",
+                  category: "Warehouse expenses",
+                  year: 2026,
+                  month: 3,
+                  amount: budgetAmount,
+                });
+                toast.success("Budget saved");
+              }}
+            >
+              Add EL expense budget
+            </Button>
+          </div>
+        </section>
+      </div>
+
+      <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h2 className="text-sm font-semibold">VAT201</h2>
         <label>
           <span className="depot-field-label">VAT period</span>

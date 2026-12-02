@@ -1,5 +1,4 @@
 import { DEMO_PRODUCTS, DEMO_SCHOOLS, type DemoSchool, type DepotRole, type SiteCode } from "@/lib/depot-demo-data";
-import { supabase } from "@/integrations/supabase/client";
 import {
   applyDispatchToBatches,
   assertSiteIsolation,
@@ -16,15 +15,20 @@ import {
   isDuplicateScan,
   suggestFifoBatch,
 } from "@/lib/depot-warehouse/rules";
+import { persistAuditLog, persistSchoolUpsert } from "@/lib/depot-live/persist";
 
 export type ProductRecord = {
   id: string;
   sku: string;
   name: string;
+  category: string;
   unit: string;
   packSize: number;
   rationPerLearnerPerDay: number;
+  vatStatus: "standard" | "zero" | "exempt";
   trackExpiry: boolean;
+  reorderBySite: Record<SiteCode, number>;
+  disabledAtSite: Record<SiteCode, boolean>;
 };
 
 export type BatchRecord = {
@@ -182,10 +186,14 @@ function createSeedProducts(): ProductRecord[] {
     id: `prod-${i + 1}`,
     sku: p.sku,
     name: p.name,
+    category: p.category,
     unit: p.unit,
-    packSize: Number(p.name.match(/([\d.]+)/)?.[1] ?? 1),
-    rationPerLearnerPerDay: p.category === "Staples" ? 0.05 : 0.02,
-    trackExpiry: true,
+    packSize: p.packSize,
+    rationPerLearnerPerDay: p.ration,
+    vatStatus: p.vatStatus,
+    trackExpiry: p.category !== "Bakery",
+    reorderBySite: { EL: p.reorderEL, PE: p.reorderPE },
+    disabledAtSite: { EL: false, PE: false },
   }));
 }
 
@@ -262,21 +270,36 @@ class DepotWarehouseStore {
       ...entry,
     };
     this.auditLog.unshift(row);
-    // Best-effort live DB write when Phase 0/1 SQL is applied (never blocks UI).
-    void (supabase as any)
-      .from("audit_log")
-      .insert({
-        actor_id: entry.actorId.startsWith("user-") ? null : entry.actorId,
-        action: entry.action,
-        record_type: entry.recordType,
-        record_id: entry.recordId,
-        site_id: null,
-        old_values: entry.oldValues,
-        new_values: { ...entry.newValues, site: entry.site, actorName: entry.actorName },
-      })
-      .then(() => undefined)
-      .catch(() => undefined);
+    void persistAuditLog({
+      actorId: entry.actorId.startsWith("user-") ? entry.actorId : entry.actorId,
+      action: entry.action,
+      recordType: entry.recordType,
+      recordId: entry.recordId,
+      siteCode: entry.site,
+      oldValues: entry.oldValues,
+      newValues: { ...(entry.newValues ?? {}), actorName: entry.actorName },
+    });
     return row;
+  }
+
+  hydrateSchools(schools: DemoSchool[]) {
+    this.schools = schools.map((s) => ({ ...s, days: [...s.days], history: s.history.map((h) => ({ ...h })) }));
+    this.emit();
+  }
+
+  hydrateProducts(products: ProductRecord[]) {
+    this.products = products;
+    this.emit();
+  }
+
+  hydrateBarcodes(pairs: [string, string][]) {
+    this.barcodeMap = new Map(pairs);
+    this.emit();
+  }
+
+  hydrateUnmapped(rows: UnmappedBarcode[]) {
+    this.unmapped = rows;
+    this.emit();
   }
 
   refreshClaimActivity(type: WorkClaim["claimableType"], id: string) {
@@ -488,6 +511,7 @@ class DepotWarehouseStore {
         oldValues: { name: old.name, learners: old.learners, days: old.days },
         newValues: { name: existing.name, learners: existing.learners, days: existing.days },
       });
+      void persistSchoolUpsert(existing);
       this.emit();
       return existing;
     }
@@ -521,6 +545,7 @@ class DepotWarehouseStore {
       oldValues: null,
       newValues: { name: school.name, emis: school.emis, learners: school.learners },
     });
+    void persistSchoolUpsert(school);
     this.emit();
     return school;
   }
@@ -803,13 +828,25 @@ class DepotWarehouseStore {
   }
 
   requestShortPick(actor: Actor, orderId: string, reason: string) {
+    if (!reason.trim()) throw new Error("A reason note is required for short picks.");
     const order = this.orders.find((o) => o.id === orderId);
     if (!order) throw new Error("Order not found");
     this.ensureSite(actor, order.site);
-    if (!reason.trim()) throw new Error("Short pick needs a reason.");
-    order.shortReason = reason;
+    order.shortReason = reason.trim();
     order.status = "short_pending";
     order.audit.push({ at: nowIso(), action: `Short pick requested: ${reason}`, who: actor.name });
+    void import("@/lib/depot-comms/store").then(({ commsStore }) => {
+      for (const user of ["user-004", "user-002"]) {
+        commsStore.pushInbox({
+          userId: user,
+          kind: "approval",
+          title: `Short pick approval · ${order.number}`,
+          body: order.shortReason ?? reason,
+          deepLink: "/picking",
+          site: order.site,
+        });
+      }
+    });
     this.emit();
   }
 
@@ -905,9 +942,165 @@ class DepotWarehouseStore {
     const row = this.unmapped.find((u) => u.id === unmappedId);
     if (!row) throw new Error("Unmapped code not found");
     this.ensureSite(actor, row.site);
+    if (this.barcodeMap.has(row.code) && this.barcodeMap.get(row.code) !== productId) {
+      throw new Error("Barcode already mapped to another product. Remove the old link first.");
+    }
+    const existingOwner = [...this.barcodeMap.entries()].find(([code, pid]) => code === row.code && pid !== productId);
+    if (existingOwner) throw new Error("Barcode already mapped to another product. Remove the old link first.");
     this.barcodeMap.set(row.code, productId);
     this.unmapped = this.unmapped.filter((u) => u.id !== unmappedId);
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "barcode_map",
+      recordType: "barcode",
+      recordId: row.code,
+      site: row.site,
+      oldValues: null,
+      newValues: { productId },
+    });
     this.emit();
+  }
+
+  updateSharedProduct(
+    actor: Actor,
+    productId: string,
+    patch: Partial<Pick<ProductRecord, "name" | "packSize" | "rationPerLearnerPerDay" | "vatStatus" | "trackExpiry" | "category">>,
+  ) {
+    if (actor.role !== "owner") throw new Error("Only the Owner changes shared ration, pack size or VAT.");
+    const product = this.products.find((p) => p.id === productId);
+    if (!product) throw new Error("Product not found");
+    const old = {
+      name: product.name,
+      packSize: product.packSize,
+      rationPerLearnerPerDay: product.rationPerLearnerPerDay,
+      vatStatus: product.vatStatus,
+    };
+    Object.assign(product, patch);
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "product_shared_update",
+      recordType: "product",
+      recordId: product.id,
+      site: null,
+      oldValues: old,
+      newValues: patch,
+    });
+    this.emit();
+  }
+
+  setProductReorder(actor: Actor, productId: string, site: SiteCode, reorderPoint: number) {
+    if (actor.role !== "owner" && actor.role !== "site_admin") {
+      throw new Error("Only Owner or Site Admin set reorder points.");
+    }
+    this.ensureSite(actor, site);
+    const product = this.products.find((p) => p.id === productId);
+    if (!product) throw new Error("Product not found");
+    const old = product.reorderBySite[site];
+    product.reorderBySite[site] = reorderPoint;
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "product_reorder",
+      recordType: "product",
+      recordId: product.id,
+      site,
+      oldValues: { reorder: old },
+      newValues: { reorder: reorderPoint },
+    });
+    this.emit();
+  }
+
+  setProductDisabledAtSite(actor: Actor, productId: string, site: SiteCode, disabled: boolean) {
+    if (actor.role !== "owner" && actor.role !== "site_admin") {
+      throw new Error("Only Owner or Site Admin can disable a product at a site.");
+    }
+    this.ensureSite(actor, site);
+    const product = this.products.find((p) => p.id === productId);
+    if (!product) throw new Error("Product not found");
+    const old = product.disabledAtSite[site];
+    product.disabledAtSite[site] = disabled;
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: disabled ? "product_disable_site" : "product_enable_site",
+      recordType: "product",
+      recordId: product.id,
+      site,
+      oldValues: { disabled: old },
+      newValues: { disabled },
+    });
+    this.emit();
+  }
+
+  unmapBarcode(actor: Actor, barcode: string) {
+    if (actor.role !== "owner" && actor.role !== "site_admin") {
+      throw new Error("Only Owner or Site Admin can unmap barcodes.");
+    }
+    const productId = this.barcodeMap.get(barcode);
+    if (!productId) throw new Error("Barcode not mapped");
+    this.barcodeMap.delete(barcode);
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "barcode_unmap",
+      recordType: "barcode",
+      recordId: barcode,
+      site: actor.siteCode,
+      oldValues: { productId },
+      newValues: null,
+    });
+    this.emit();
+  }
+
+  importProductsCsv(actor: Actor, csvText: string) {
+    if (actor.role !== "owner") throw new Error("Only the Owner imports the shared tender catalogue.");
+    const lines = csvText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    let added = 0;
+    const errors: string[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i]!.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+      const sku = cols[0] ?? "";
+      const name = cols[1] ?? "";
+      if (!sku || !name) {
+        errors.push(`Row ${i + 1}: sku and name required`);
+        continue;
+      }
+      if (this.products.some((p) => p.sku === sku || p.name === name)) {
+        errors.push(`Row ${i + 1}: duplicate ${sku} — not overwritten`);
+        continue;
+      }
+      this.products.push({
+        id: uid("prod"),
+        sku,
+        name,
+        category: cols[2] || "Staples",
+        unit: cols[3] || "unit",
+        packSize: Number(cols[4] ?? 1) || 1,
+        rationPerLearnerPerDay: Number(cols[5] ?? 0) || 0,
+        vatStatus: "standard",
+        trackExpiry: true,
+        reorderBySite: { EL: 20, PE: 20 },
+        disabledAtSite: { EL: false, PE: false },
+      });
+      added += 1;
+    }
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "product_csv_import",
+      recordType: "product",
+      recordId: "catalogue",
+      site: null,
+      oldValues: null,
+      newValues: { added, errors: errors.length },
+    });
+    this.emit();
+    return { added, errors };
   }
 
   startStockTake(actor: Actor, site: SiteCode, takeType: "cycle" | "month_end") {

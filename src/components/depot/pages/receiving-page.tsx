@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import { useDepotShell } from "@/components/depot/app-shell";
 import { ClaimControls } from "@/components/depot/claim-controls";
+import { CommentThread } from "@/components/depot/comment-thread";
 import { ScanField } from "@/components/depot/scan-field";
 import { StatusPill } from "@/components/depot/status-pill";
 import { Button } from "@/components/ui/button";
@@ -255,6 +256,8 @@ export function ReceivingPage() {
           </div>
         </section>
       </div>
+
+      {active && <CommentThread recordType="delivery" recordId={active.id} site={active.site} />}
 
       {active && active.status !== "posted" && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border/70 bg-background/85 px-4 py-3 backdrop-blur-md">

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { CommentThread } from "@/components/depot/comment-thread";
 import { StatusPill } from "@/components/depot/status-pill";
 import { Button } from "@/components/ui/button";
 import { useAccountingStore } from "@/hooks/use-accounting-store";
@@ -118,6 +119,10 @@ export function AccountingBankReconPage() {
           )}
         </ul>
       </section>
+
+      {store.bankLines[0] && (
+        <CommentThread recordType="bank_line" recordId={store.bankLines[0].id} site={null} />
+      )}
     </div>
   );
 }

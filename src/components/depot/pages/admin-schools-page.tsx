@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { AdminTabs } from "@/components/depot/admin-tabs";
 import { useDepotShell } from "@/components/depot/app-shell";
+import { CommentThread } from "@/components/depot/comment-thread";
 import { StatusPill } from "@/components/depot/status-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,9 +91,10 @@ export function AdminSchoolsPage() {
 
   return (
     <div className="depot-page-in space-y-4">
-      <section className="glass-panel rounded-2xl p-4">
+      <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Schools</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <AdminTabs />
+        <p className="text-sm text-muted-foreground">
           Master data for auto school orders. Schools are disabled, never deleted. Learner changes apply to future orders only.
         </p>
       </section>
@@ -248,6 +251,8 @@ export function AdminSchoolsPage() {
           )}
         </section>
       </div>
+
+      {selected && <CommentThread recordType="school" recordId={selected.id} site={selected.site} />}
     </div>
   );
 }
