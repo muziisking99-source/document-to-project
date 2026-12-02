@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { jsPDF } from "jspdf";
 
 import { useDepotShell } from "@/components/depot/app-shell";
 import { ClaimControls } from "@/components/depot/claim-controls";
@@ -77,35 +76,40 @@ export function PickingPage() {
     }
   }
 
-  function printDeliveryNote() {
+  async function printDeliveryNote() {
     if (!active?.deliveryNoteHtml) {
       toast.error("Dispatch first to create the delivery note");
       return;
     }
-    const doc = new jsPDF();
-    doc.setFontSize(16);
-    doc.text("Depot delivery note", 14, 20);
-    doc.setFontSize(11);
-    doc.text(`${active.number} · ${active.schoolName} · ${active.site}`, 14, 30);
-    doc.text(`Learners ${active.learnerCount} · Feeding days ${active.feedingDays}`, 14, 38);
-    let y = 50;
-    doc.text("Product", 14, y);
-    doc.text("Qty", 150, y);
-    y += 8;
-    for (const line of active.lines.filter((l) => l.qtyPicked > 0)) {
-      const product = store.products.find((p) => p.id === line.productId);
-      doc.text(product?.name.slice(0, 50) ?? line.productId, 14, y);
-      doc.text(String(line.qtyPicked), 150, y);
+    try {
+      const { jsPDF } = await import("jspdf");
+      const doc = new jsPDF();
+      doc.setFontSize(16);
+      doc.text("Depot delivery note", 14, 20);
+      doc.setFontSize(11);
+      doc.text(`${active.number} · ${active.schoolName} · ${active.site}`, 14, 30);
+      doc.text(`Learners ${active.learnerCount} · Feeding days ${active.feedingDays}`, 14, 38);
+      let y = 50;
+      doc.text("Product", 14, y);
+      doc.text("Qty", 150, y);
       y += 8;
-      if (y > 270) {
-        doc.addPage();
-        y = 20;
+      for (const line of active.lines.filter((l) => l.qtyPicked > 0)) {
+        const product = store.products.find((p) => p.id === line.productId);
+        doc.text(product?.name.slice(0, 50) ?? line.productId, 14, y);
+        doc.text(String(line.qtyPicked), 150, y);
+        y += 8;
+        if (y > 270) {
+          doc.addPage();
+          y = 20;
+        }
       }
+      doc.text("School signature: ____________________", 14, y + 16);
+      doc.text("Driver signature: ____________________", 14, y + 28);
+      doc.save(`${active.number}.pdf`);
+      window.open(URL.createObjectURL(doc.output("blob")), "_blank");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "PDF failed");
     }
-    doc.text("School signature: ____________________", 14, y + 16);
-    doc.text("Driver signature: ____________________", 14, y + 28);
-    doc.save(`${active.number}.pdf`);
-    window.open(URL.createObjectURL(doc.output("blob")), "_blank");
   }
 
   async function uploadPod(file: File | null) {
@@ -121,7 +125,7 @@ export function PickingPage() {
   }
 
   return (
-    <div className="depot-page-in space-y-4 pb-24">
+    <div className="depot-stagger space-y-4 pb-24">
       <section className="glass-panel rounded-2xl p-4">
         <div className="flex flex-wrap items-end gap-3">
           <label>
@@ -175,7 +179,7 @@ export function PickingPage() {
           </ul>
         </section>
 
-        <section className="glass-panel rounded-2xl p-4">
+        <section key={active?.id ?? "no-order"} className="glass-panel depot-panel-in rounded-2xl p-4">
           {!active ? (
             <p className="text-sm text-muted-foreground">Select or generate an order to pick.</p>
           ) : (
@@ -238,7 +242,7 @@ export function PickingPage() {
                         </p>
                       </div>
                       <p className="text-muted-foreground">
-                        FIFO batch {batch?.batchCode ?? "—"} · exp {batch?.expiryDate ?? "—"}
+                        FIFO batch {batch?.batchCode ?? ""} · exp {batch?.expiryDate ?? ""}
                       </p>
                       {line.qtyChangeReason && (
                         <p className="mt-1 text-depot-warning">Changed: {line.qtyChangeReason}</p>
@@ -315,7 +319,7 @@ export function PickingPage() {
                       onClick={() => {
                         try {
                           store.completeDispatch(actor, active.id);
-                          toast.success("Dispatched — stock reduced");
+                          toast.success("Dispatched  stock reduced");
                         } catch (error) {
                           toast.error(error instanceof Error ? error.message : "Dispatch failed");
                         }

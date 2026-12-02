@@ -21,7 +21,7 @@ export function ReportsPage() {
   }, [ops, site, ready, ops.precomputedProfit.length]);
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Reports · Profitability</h1>
         <p className="text-sm text-muted-foreground">
@@ -56,7 +56,7 @@ export function ReportsPage() {
             ))}
           </section>
 
-          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading chart…</p>}>
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading chart</p>}>
             <ProfitChart rows={summary.schools.slice(0, 8)} />
           </Suspense>
 

@@ -38,12 +38,12 @@ export function AdminUsersPage() {
   });
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Users & roles</h1>
         <AdminTabs />
         <p className="text-sm text-muted-foreground">
-          Users are never deleted — disable and re-enable only. The Owner account cannot be disabled.
+          Users are never deleted  disable and re-enable only. The Owner account cannot be disabled.
         </p>
       </section>
 

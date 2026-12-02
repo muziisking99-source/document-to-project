@@ -20,7 +20,7 @@ export function AccountingPaymentsPage() {
   }
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Payments</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -69,7 +69,7 @@ export function AccountingPaymentsPage() {
                 <div>
                   <p className="font-medium">{run.number}</p>
                   <p className="text-muted-foreground">
-                    Owner: {run.ownerApproverId ?? "—"} · Finance: {run.financeApproverId ?? "—"}
+                    Owner: {run.ownerApproverId ?? ""} · Finance: {run.financeApproverId ?? ""}
                   </p>
                   {run.remittanceBlockedReason && (
                     <p className="text-depot-danger">{run.remittanceBlockedReason}</p>
@@ -89,7 +89,7 @@ export function AccountingPaymentsPage() {
                       const updated = store.approvePaymentRun(actor, run.id);
                       toast.success(
                         updated.status === "paid"
-                          ? "Dual approved — FNB file ready"
+                          ? "Dual approved  FNB file ready"
                           : `Recorded ${session.role} approval`,
                       );
                     } catch (error) {

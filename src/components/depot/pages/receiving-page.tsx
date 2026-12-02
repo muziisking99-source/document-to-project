@@ -65,7 +65,7 @@ export function ReceivingPage() {
       return;
     }
     if (expiryCheck.level === "expired" && !allowExpired) {
-      toast.error(expiryCheck.message ?? "Expired — supervisor override required");
+      toast.error(expiryCheck.message ?? "Expired  supervisor override required");
       return;
     }
     if (expiryCheck.level === "near") {
@@ -81,7 +81,7 @@ export function ReceivingPage() {
         return;
       }
       if (result.unknown) {
-        toast.error("Unknown barcode — sent to unmapped queue");
+        toast.error("Unknown barcode  sent to unmapped queue");
         return;
       }
       toast.success("Line updated");
@@ -113,7 +113,7 @@ export function ReceivingPage() {
   }
 
   return (
-    <div className="depot-page-in space-y-4 pb-24">
+    <div className="depot-stagger space-y-4 pb-24">
       <section className="glass-panel rounded-2xl p-4">
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-[220px] flex-1">
@@ -141,18 +141,18 @@ export function ReceivingPage() {
             {expiryCheck.level === "expired" && (role === "owner" || role === "site_admin" || role === "supervisor") && (
               <label className="mt-2 flex items-center gap-2">
                 <input type="checkbox" checked={allowExpired} onChange={(e) => setAllowExpired(e.target.checked)} />
-                Supervisor override — allow expired receive
+                Supervisor override  allow expired receive
               </label>
             )}
           </div>
         )}
         <p className="mt-3 text-sm text-muted-foreground">
-          Step 1 open GRN → Step 2 attach DN photo → Step 3 claim → Step 4 scan → Step 5 post. Unknown codes go to the queue.
+          Step 1 open GRN ? Step 2 attach DN photo ? Step 3 claim ? Step 4 scan ? Step 5 post. Unknown codes go to the queue.
         </p>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <section className="glass-panel rounded-2xl p-4">
+        <section key={active?.id ?? "no-grn"} className="glass-panel depot-panel-in rounded-2xl p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div>
               <h2 className="font-semibold">{active ? active.number : "No active GRN"}</h2>

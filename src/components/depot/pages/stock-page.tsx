@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWarehouseStore } from "@/hooks/use-warehouse-store";
 import { useDepotAuth } from "@/lib/depot-auth-context";
+import { VirtualList } from "@/lib/depot-perf/virtual-list";
 import { actorFromSession } from "@/lib/depot-warehouse/store";
 import type { SiteCode } from "@/lib/depot-demo-data";
 
@@ -24,7 +25,7 @@ export function StockPage() {
   const activeTake = takes.find((t) => t.id === activeTakeId) ?? takes[0] ?? null;
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -61,38 +62,35 @@ export function StockPage() {
 
       <section className="glass-table overflow-hidden rounded-2xl">
         <div className="border-b border-border/70 px-4 py-3">
-          <h2 className="text-sm font-semibold">Live stock by batch</h2>
+          <h2 className="text-sm font-semibold">Live stock by batch ({stock.length})</h2>
         </div>
-        <div className="overflow-auto">
-          <table className="w-full min-w-[720px] text-left text-[15px]">
-            <thead>
-              <tr className="border-b border-border/70 text-xs uppercase text-muted-foreground">
-                <th className="px-4 py-3">Product</th>
-                <th className="px-4 py-3">Site</th>
-                <th className="px-4 py-3">Batch</th>
-                <th className="px-4 py-3">Expiry</th>
-                <th className="px-4 py-3">On hand</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stock.map((row) => (
-                <tr key={row.id} className="border-b border-border/50">
-                  <td className="px-4 py-3">{row.product.name}</td>
-                  <td className="px-4 py-3">{row.site}</td>
-                  <td className="px-4 py-3">{row.batchCode}</td>
-                  <td className="px-4 py-3">
-                    {row.expiryDate && row.expiryDate < "2026-04-01" ? (
-                      <StatusPill tone="warning" label={row.expiryDate} />
-                    ) : (
-                      row.expiryDate ?? "—"
-                    )}
-                  </td>
-                  <td className="px-4 py-3 font-semibold">{row.qtyOnHand}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="grid grid-cols-5 gap-2 border-b border-border/70 px-4 py-2 text-xs uppercase text-muted-foreground">
+          <span>Product</span>
+          <span>Site</span>
+          <span>Batch</span>
+          <span>Expiry</span>
+          <span>On hand</span>
         </div>
+        <VirtualList
+          items={stock}
+          rowHeight={48}
+          height={360}
+          renderRow={(row) => (
+            <div className="grid h-12 grid-cols-5 items-center gap-2 border-b border-border/50 px-4 text-[15px]">
+              <span className="truncate">{row.product.name}</span>
+              <span>{row.site}</span>
+              <span className="truncate">{row.batchCode}</span>
+              <span>
+                {row.expiryDate && row.expiryDate < "2026-04-01" ? (
+                  <StatusPill tone="warning" label={row.expiryDate} />
+                ) : (
+                  row.expiryDate ?? "?"
+                )}
+              </span>
+              <span className="font-semibold">{row.qtyOnHand}</span>
+            </div>
+          )}
+        />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -121,7 +119,7 @@ export function StockPage() {
           </ul>
 
           {activeTake && activeTake.status !== "posted" && (
-            <div className="mt-4 space-y-2">
+            <div key={activeTake.id} className="depot-panel-in mt-4 space-y-2">
               {activeTake.lines.map((line) => {
                 const product = store.products.find((p) => p.id === line.productId);
                 return (
@@ -176,22 +174,32 @@ export function StockPage() {
 
         <section className="glass-table rounded-2xl p-4">
           <h2 className="text-sm font-semibold">Recent movements</h2>
-          <ul className="mt-3 max-h-[420px] space-y-2 overflow-auto text-sm">
-            {movements.map((m) => (
-              <li key={m.id} className="rounded-lg border border-border/70 px-3 py-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">
-                    {m.type} · {m.reference}
-                  </span>
-                  <StatusPill tone={m.type === "IN" ? "success" : m.type === "OUT" ? "pending" : "warning"} label={m.type} />
-                </div>
-                <p className="text-muted-foreground">
-                  {m.site} · {m.who} · {new Date(m.at).toLocaleString()}
-                </p>
-              </li>
-            ))}
-            {movements.length === 0 && <p className="text-muted-foreground">No movements yet.</p>}
-          </ul>
+          <div className="mt-3">
+            {movements.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No movements yet.</p>
+            ) : (
+              <VirtualList
+                items={movements}
+                rowHeight={64}
+                height={360}
+                renderRow={(m) => (
+                  <div className="px-0.5 py-1 text-sm">
+                    <div className="rounded-lg border border-border/70 px-3 py-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium">
+                          {m.type} · {m.reference}
+                        </span>
+                        <StatusPill tone={m.type === "IN" ? "success" : m.type === "OUT" ? "pending" : "warning"} label={m.type} />
+                      </div>
+                      <p className="text-muted-foreground">
+                        {m.site} · {m.who} · {new Date(m.at).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              />
+            )}
+          </div>
         </section>
       </div>
     </div>

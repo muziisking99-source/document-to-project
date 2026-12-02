@@ -26,7 +26,7 @@ export function AccountingInvoicesPage() {
   const invoices = store.invoices.filter((i) => siteScope === "ALL" || i.site === siteScope);
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Invoices</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -173,7 +173,7 @@ export function AccountingInvoicesPage() {
                     onClick={() => {
                       try {
                         store.approveInvoiceException(actor, inv.id);
-                        toast.success("Exception approved — invoice payable");
+                        toast.success("Exception approved  invoice payable");
                       } catch (error) {
                         toast.error(error instanceof Error ? error.message : "Approval failed");
                       }

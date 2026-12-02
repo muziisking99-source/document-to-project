@@ -21,7 +21,7 @@ export function AccountingBooksPage() {
   const [statementSupplierId, setStatementSupplierId] = useState(store.suppliers[0]?.id ?? "");
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Books</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -92,8 +92,8 @@ export function AccountingBooksPage() {
               <tr className="border-b border-border/70 text-xs uppercase text-muted-foreground">
                 <th className="px-4 py-3">Supplier</th>
                 <th className="px-4 py-3">Current</th>
-                <th className="px-4 py-3">31–60</th>
-                <th className="px-4 py-3">61–90</th>
+                <th className="px-4 py-3">3160</th>
+                <th className="px-4 py-3">6190</th>
                 <th className="px-4 py-3">90+</th>
                 <th className="px-4 py-3">Total</th>
               </tr>

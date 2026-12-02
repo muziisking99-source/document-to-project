@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWarehouseStore } from "@/hooks/use-warehouse-store";
 import { useDepotAuth } from "@/lib/depot-auth-context";
+import { VirtualList } from "@/lib/depot-perf/virtual-list";
 import { canManageSchools } from "@/lib/depot-warehouse/rules";
 import { actorFromSession } from "@/lib/depot-warehouse/store";
 import type { DemoSchool, SiteCode } from "@/lib/depot-demo-data";
@@ -100,7 +101,7 @@ export function AdminSchoolsPage() {
   }
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Schools</h1>
         <AdminTabs />
@@ -145,39 +146,38 @@ export function AdminSchoolsPage() {
               </div>
             )}
           </div>
-          <div className="overflow-auto">
-            <table className="w-full min-w-[640px] text-left text-[15px]">
-              <thead>
-                <tr className="border-b border-border/70 text-xs uppercase text-muted-foreground">
-                  <th className="px-4 py-3">School</th>
-                  <th className="px-4 py-3">EMIS</th>
-                  <th className="px-4 py-3">Site</th>
-                  <th className="px-4 py-3">Learners</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {schools.map((school) => (
-                  <tr
-                    key={school.id}
-                    className={`cursor-pointer border-b border-border/50 ${selectedId === school.id ? "bg-primary/10" : ""}`}
-                    onClick={() => loadSchool(school)}
-                  >
-                    <td className="px-4 py-3 font-medium">{school.name}</td>
-                    <td className="px-4 py-3">{school.emis}</td>
-                    <td className="px-4 py-3">{school.site}</td>
-                    <td className="px-4 py-3">{school.learners}</td>
-                    <td className="px-4 py-3">
-                      <StatusPill tone={school.status === "active" ? "success" : "muted"} label={school.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid grid-cols-5 gap-2 border-b border-border/70 px-4 py-2 text-xs uppercase text-muted-foreground">
+            <span>School</span>
+            <span>EMIS</span>
+            <span>Site</span>
+            <span>Learners</span>
+            <span>Status</span>
           </div>
+          <VirtualList
+            items={schools}
+            rowHeight={48}
+            height={420}
+            renderRow={(school) => (
+              <button
+                type="button"
+                className={`grid h-12 w-full grid-cols-5 items-center gap-2 border-b border-border/50 px-4 text-left text-[15px] ${
+                  selectedId === school.id ? "bg-primary/10" : ""
+                }`}
+                onClick={() => loadSchool(school)}
+              >
+                <span className="truncate font-medium">{school.name}</span>
+                <span>{school.emis}</span>
+                <span>{school.site}</span>
+                <span>{school.learners}</span>
+                <span>
+                  <StatusPill tone={school.status === "active" ? "success" : "muted"} label={school.status} />
+                </span>
+              </button>
+            )}
+          />
         </section>
 
-        <section className="glass-panel rounded-2xl p-4">
+        <section key={selectedId ?? "new-school"} className="glass-panel depot-panel-in rounded-2xl p-4">
           <h2 className="text-sm font-semibold">{selectedId ? "Edit school" : "Add school"}</h2>
           {!canEdit ? (
             <p className="mt-3 text-sm text-muted-foreground">You can view schools, but only Owner / Site Admin can edit.</p>

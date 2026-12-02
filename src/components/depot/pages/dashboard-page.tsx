@@ -35,7 +35,7 @@ export function DashboardPage() {
   ).slice(0, 5);
 
   return (
-    <div className="depot-page-in space-y-6">
+    <div className="depot-stagger space-y-6">
       {pendingHandovers.length > 0 && (
         <section className="glass-panel space-y-3 rounded-2xl border border-depot-warning/40 p-4">
           <p className="text-xs font-bold uppercase tracking-wide text-depot-warning">Shift handover</p>
@@ -141,7 +141,7 @@ export function DashboardPage() {
 
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h2 className="text-sm font-semibold">Post shift handover · {site}</h2>
-        <Input value={handoverBody} onChange={(e) => setHandoverBody(e.target.value)} placeholder="What the next shift needs to know…" />
+        <Input value={handoverBody} onChange={(e) => setHandoverBody(e.target.value)} placeholder="What the next shift needs to know" />
         <Button
           type="button"
           onClick={() => {

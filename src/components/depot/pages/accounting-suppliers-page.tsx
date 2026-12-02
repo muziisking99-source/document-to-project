@@ -22,7 +22,7 @@ export function AccountingSuppliersPage() {
   });
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Suppliers</h1>
         <p className="mt-1 text-sm text-muted-foreground">

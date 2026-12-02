@@ -25,7 +25,7 @@ export function AdminNotificationsPage() {
   const [alertType, setAlertType] = useState("low_stock");
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Notifications</h1>
         <AdminTabs />
@@ -90,7 +90,7 @@ export function AdminNotificationsPage() {
           <ul className="max-h-40 space-y-1 overflow-auto text-sm">
             {ops.outbound.slice(0, 8).map((m) => (
               <li key={m.id} className="rounded border border-border px-2 py-1">
-                {m.channel} → {m.to} · {m.site} · {m.status}
+                {m.channel} ? {m.to} · {m.site} · {m.status}
               </li>
             ))}
           </ul>
@@ -167,7 +167,7 @@ export function AdminNotificationsPage() {
                 {a.title} · {a.site}
               </p>
               <p className="text-muted-foreground">
-                {a.body} — {a.postedBy}
+                {a.body}  {a.postedBy}
               </p>
             </li>
           ))}

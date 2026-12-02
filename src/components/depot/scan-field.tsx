@@ -72,7 +72,8 @@ export function ScanField({
       </div>
       {statusLabel && (
         <p
-          className={`text-xs ${shown === "error" ? "text-depot-danger" : shown === "saved" ? "text-primary" : "text-muted-foreground"}`}
+          key={shown}
+          className={`depot-pop text-xs ${shown === "error" ? "text-depot-danger" : shown === "saved" ? "text-primary" : "text-muted-foreground"}`}
           aria-live="polite"
         >
           {statusLabel}

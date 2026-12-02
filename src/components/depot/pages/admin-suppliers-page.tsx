@@ -20,14 +20,14 @@ export function AdminSuppliersPage() {
 
   if (!isOwner && session.role !== "site_admin") {
     return (
-      <div className="depot-page-in">
+      <div className="depot-stagger">
         <p className="text-sm text-muted-foreground">No access.</p>
       </div>
     );
   }
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Suppliers</h1>
         <AdminTabs />
@@ -50,7 +50,7 @@ export function AdminSuppliersPage() {
                 >
                   <span>
                     <span className="block font-medium">{s.name}</span>
-                    <span className="text-muted-foreground">VAT {s.vatNumber || "—"}</span>
+                    <span className="text-muted-foreground">VAT {s.vatNumber || ""}</span>
                   </span>
                   <StatusPill tone={s.status === "active" ? "success" : "muted"} label={s.status} />
                 </button>
@@ -74,8 +74,8 @@ export function AdminSuppliersPage() {
                     {selected.pendingBank.newAccountName} · {selected.pendingBank.newAccountNumber}
                   </p>
                   <p className="text-muted-foreground">
-                    Owner: {selected.pendingBank.ownerApprovedBy ?? "—"} · Finance:{" "}
-                    {selected.pendingBank.financeApprovedBy ?? "—"}
+                    Owner: {selected.pendingBank.ownerApprovedBy ?? ""} · Finance:{" "}
+                    {selected.pendingBank.financeApprovedBy ?? ""}
                   </p>
                   {isOwner && selected.pendingBank.status === "pending" && (
                     <Button
@@ -108,7 +108,7 @@ export function AdminSuppliersPage() {
                     onClick={() => {
                       try {
                         store.proposeBankChange(actor, selected.id, bank);
-                        toast.success("Pending change saved — old details stay in force");
+                        toast.success("Pending change saved  old details stay in force");
                         setBank({ bankName: "", branchCode: "", accountNumber: "", accountName: "" });
                       } catch (error) {
                         toast.error(error instanceof Error ? error.message : "Failed");

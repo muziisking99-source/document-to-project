@@ -21,7 +21,7 @@ export function RoutesPage() {
   function printSheet(html: string) {
     const w = window.open("", "_blank", "noopener,noreferrer,width=900,height=700");
     if (!w) {
-      toast.error("Pop-up blocked — allow pop-ups to print");
+      toast.error("Pop-up blocked  allow pop-ups to print");
       return;
     }
     w.document.write(html);
@@ -31,7 +31,7 @@ export function RoutesPage() {
   }
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Delivery routes</h1>
         <p className="text-sm text-muted-foreground">

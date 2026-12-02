@@ -26,7 +26,7 @@ export function PurchasesPage() {
   const orders = store.purchaseOrders.filter((p) => siteScope === "ALL" || p.site === siteScope);
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Purchases & Suppliers</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -79,7 +79,7 @@ export function PurchasesPage() {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Reorder suggestions create a pending PO from stock vs demand — they never auto-approve.
+          Reorder suggestions create a pending PO from stock vs demand  they never auto-approve.
         </p>
       </section>
 
@@ -94,7 +94,7 @@ export function PurchasesPage() {
                   {po.requireTwo ? " · two approvers" : ""}
                 </p>
                 <p className="text-muted-foreground">
-                  Approvers: {po.approver1Id ?? "—"} / {po.approver2Id ?? "—"}
+                  Approvers: {po.approver1Id ?? ""} / {po.approver2Id ?? ""}
                 </p>
               </div>
               <div className="flex items-center gap-2">

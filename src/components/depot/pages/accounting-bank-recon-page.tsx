@@ -20,7 +20,7 @@ export function AccountingBankReconPage() {
   const [csv, setCsv] = useState(SAMPLE_CSV);
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Bank Recon · FNB</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -80,7 +80,7 @@ export function AccountingBankReconPage() {
                   {line.txnDate} · {line.description} · R{line.amount.toFixed(2)}
                 </p>
                 <p className="text-muted-foreground">
-                  {line.reference || "—"}
+                  {line.reference || ""}
                   {line.suggestedPaymentRunId ? ` · suggested ${line.suggestedPaymentRunId}` : ""}
                 </p>
               </div>

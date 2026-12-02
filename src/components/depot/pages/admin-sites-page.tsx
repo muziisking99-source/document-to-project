@@ -22,7 +22,7 @@ export function AdminSitesPage() {
   const site = store.sites.find((s) => s.code === code)!;
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Sites</h1>
         <AdminTabs />

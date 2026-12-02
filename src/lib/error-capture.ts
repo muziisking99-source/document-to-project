@@ -15,6 +15,9 @@ function record(error: unknown) {
 const CAUSE_DEPTH_LIMIT = 5;
 const DESCRIPTION_LENGTH_LIMIT = 8_000;
 
+const ABORT_TEXT =
+  /aborted|abortIncoming|ECONNRESET|ECONNABORTED|connection was closed|The operation was aborted/i;
+
 export function describeError(error: unknown): string {
   const parts: string[] = [];
   let current: unknown = error;
@@ -49,11 +52,60 @@ function isErrorLike(value: unknown): value is Error {
   return value instanceof Error;
 }
 
+function readErrorField(value: object, key: "name" | "message" | "stack" | "code"): string | undefined {
+  const raw = (value as Record<string, unknown>)[key];
+  return typeof raw === "string" ? raw : undefined;
+}
+
+/**
+ * Client closed the connection while Start/h3 was still handling the request.
+ * TanStack logs these as unhandled 500s (github.com/TanStack/router/issues/8521);
+ * they are not app failures — silence them so the Vite terminal stays usable.
+ */
+export function isClientAbortError(value: unknown): boolean {
+  let current: unknown = value;
+  for (let depth = 0; depth < CAUSE_DEPTH_LIMIT && current != null; depth++) {
+    if (typeof current === "string") {
+      return ABORT_TEXT.test(current);
+    }
+    if (current && typeof current === "object") {
+      const name = readErrorField(current, "name");
+      const message = readErrorField(current, "message");
+      const stack = readErrorField(current, "stack");
+      const code = readErrorField(current, "code");
+      if (
+        name === "AbortError" ||
+        code === "ECONNRESET" ||
+        code === "ECONNABORTED" ||
+        (message != null && ABORT_TEXT.test(message)) ||
+        (stack != null && ABORT_TEXT.test(stack))
+      ) {
+        return true;
+      }
+      current = (current as { cause?: unknown }).cause;
+      continue;
+    }
+    break;
+  }
+  return false;
+}
+
+function argsLookLikeClientAbort(args: unknown[]): boolean {
+  if (args.some((arg) => isClientAbortError(arg))) return true;
+  // Some layers already stringified the error; join keeps multi-arg logs covered.
+  try {
+    return ABORT_TEXT.test(args.map((arg) => (typeof arg === "string" ? arg : describeError(arg))).join("\n"));
+  } catch {
+    return false;
+  }
+}
+
 // Wrap console.error so errors logged by any layer — including h3's internal
 // unhandled-error logging, which this file cannot hook directly — are both
 // recorded for consumeLastCapturedError and expanded before serialization.
 const originalConsoleError = console.error.bind(console);
 console.error = (...args: unknown[]) => {
+  if (argsLookLikeClientAbort(args)) return;
   const expanded = args.map((arg) => {
     if (!isErrorLike(arg)) return arg;
     record(arg);

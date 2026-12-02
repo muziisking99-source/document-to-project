@@ -11,6 +11,7 @@ import { useAdminStore } from "@/hooks/use-admin-store";
 import { useWarehouseStore } from "@/hooks/use-warehouse-store";
 import { useDepotAuth } from "@/lib/depot-auth-context";
 import { adminActorFromSession } from "@/lib/depot-admin/store";
+import { VirtualList } from "@/lib/depot-perf/virtual-list";
 import { actorFromSession } from "@/lib/depot-warehouse/store";
 import type { SiteCode } from "@/lib/depot-demo-data";
 
@@ -36,7 +37,7 @@ export function AdminProductsPage() {
   const unmapped = warehouse.unmapped.filter((u) => siteScope === "ALL" || u.site === siteScope);
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Products & barcodes</h1>
         <AdminTabs />
@@ -46,34 +47,35 @@ export function AdminProductsPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <section className="glass-table max-h-[28rem] overflow-auto rounded-2xl">
-          <div className="sticky top-0 border-b border-border/70 bg-background/90 px-4 py-3 text-sm font-semibold backdrop-blur">
+        <section className="glass-table overflow-hidden rounded-2xl">
+          <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">
             Catalogue ({warehouse.products.length})
           </div>
-          <ul className="divide-y divide-border/60">
-            {warehouse.products.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm ${
-                    selectedId === p.id ? "bg-accent/50" : ""
-                  }`}
-                  onClick={() => setSelectedId(p.id)}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{p.name}</span>
-                    <span className="text-muted-foreground">
-                      {p.sku} · reorder {p.reorderBySite[site]}
-                    </span>
+          <VirtualList
+            items={warehouse.products}
+            rowHeight={56}
+            height={420}
+            renderRow={(p) => (
+              <button
+                type="button"
+                className={`flex h-14 w-full items-center justify-between gap-2 border-b border-border/60 px-4 text-left text-sm ${
+                  selectedId === p.id ? "bg-accent/50" : ""
+                }`}
+                onClick={() => setSelectedId(p.id)}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{p.name}</span>
+                  <span className="text-muted-foreground">
+                    {p.sku} · reorder {p.reorderBySite[site]}
                   </span>
-                  {p.disabledAtSite[site] && <StatusPill tone="muted" label="off here" />}
-                </button>
-              </li>
-            ))}
-          </ul>
+                </span>
+                {p.disabledAtSite[site] && <StatusPill tone="muted" label="off here" />}
+              </button>
+            )}
+          />
         </section>
 
-        <section className="glass-panel space-y-3 rounded-2xl p-4">
+        <section key={selected?.id ?? "no-product"} className="glass-panel depot-panel-in space-y-3 rounded-2xl p-4">
           {selected ? (
             <>
               <h2 className="text-sm font-semibold">{selected.name}</h2>

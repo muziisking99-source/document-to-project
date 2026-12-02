@@ -36,7 +36,7 @@ export function AdminOverviewPage() {
     .slice(0, 12);
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Overview</h1>
         <AdminTabs />
@@ -97,7 +97,7 @@ export function AdminOverviewPage() {
                 </p>
               </div>
               <Link to="/admin/products" className="text-sm font-semibold text-primary">
-                Map →
+                Map ?
               </Link>
             </li>
           ))}
@@ -131,7 +131,7 @@ export function AdminOverviewPage() {
         <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
           <h2 className="text-sm font-semibold">Recent admin changes</h2>
           <Link to="/admin/audit" className="text-sm font-semibold text-primary">
-            Full audit →
+            Full audit ?
           </Link>
         </div>
         <ul className="divide-y divide-border/60">

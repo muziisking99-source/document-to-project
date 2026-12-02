@@ -17,7 +17,7 @@ export function AccountingIncomePage() {
   const debtors = store.debtorAgeing();
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Department income</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -106,7 +106,7 @@ export function AccountingIncomePage() {
           ))}
           {store.doeClaims.length === 0 && (
             <li className="px-4 py-6 text-sm text-muted-foreground">
-              No claims yet — they draft automatically when school orders are dispatched.
+              No claims yet  they draft automatically when school orders are dispatched.
             </li>
           )}
         </ul>
@@ -122,8 +122,8 @@ export function AccountingIncomePage() {
               <tr className="border-b border-border/70 text-xs uppercase text-muted-foreground">
                 <th className="px-4 py-3">Claim</th>
                 <th className="px-4 py-3">Current</th>
-                <th className="px-4 py-3">1–30</th>
-                <th className="px-4 py-3">31–60</th>
+                <th className="px-4 py-3">130</th>
+                <th className="px-4 py-3">3160</th>
                 <th className="px-4 py-3">61+</th>
                 <th className="px-4 py-3">Total</th>
               </tr>

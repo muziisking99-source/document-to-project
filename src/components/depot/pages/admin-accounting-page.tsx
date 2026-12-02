@@ -20,7 +20,7 @@ export function AdminAccountingPage() {
 
   if (!isOwner) {
     return (
-      <div className="depot-page-in space-y-4">
+      <div className="depot-stagger space-y-4">
         <section className="glass-panel space-y-3 rounded-2xl p-4">
           <h1 className="text-lg font-semibold">Admin · Accounting setup</h1>
           <AdminTabs />
@@ -31,7 +31,7 @@ export function AdminAccountingPage() {
   }
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Accounting setup</h1>
         <AdminTabs />
@@ -178,7 +178,7 @@ export function AdminAccountingPage() {
           <ul className="space-y-1 text-sm">
             {store.matchRules.map((r) => (
               <li key={r.id}>
-                {r.kind}: {r.pattern} — {r.note}
+                {r.kind}: {r.pattern}  {r.note}
               </li>
             ))}
           </ul>

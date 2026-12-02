@@ -12,14 +12,38 @@ function asSiteCode(code: string | null | undefined): SiteCode | null {
   return code === "EL" || code === "PE" ? code : null;
 }
 
+type HydrateResult =
+  | { ok: true; mode: "demo" | "live"; loaded: Record<string, number> }
+  | { ok: false; mode: "live"; loaded: Record<string, number>; error: unknown };
+
+let hydrateCacheKey: string | null = null;
+let hydrateCachePromise: Promise<HydrateResult> | null = null;
+
+/** Clear cache after sign-out or forced refresh. */
+export function clearDepotHydrateCache() {
+  hydrateCacheKey = null;
+  hydrateCachePromise = null;
+}
+
 /**
  * When the user is on a live Supabase session, pull master data into the demo stores
  * so UI keeps working while writes also go through persist helpers.
+ * Cached per user so `_app` beforeLoad does not re-block every navigation.
  */
-export async function hydrateDepotFromLive(session: DepotSession) {
+export async function hydrateDepotFromLive(session: DepotSession): Promise<HydrateResult> {
   setDepotLiveMode(session.mode);
   if (session.mode !== "live") return { ok: true as const, mode: "demo" as const, loaded: {} };
 
+  const key = session.profile.id;
+  if (hydrateCachePromise && hydrateCacheKey === key) {
+    return hydrateCachePromise;
+  }
+  hydrateCacheKey = key;
+  hydrateCachePromise = runHydrate(session);
+  return hydrateCachePromise;
+}
+
+async function runHydrate(session: DepotSession): Promise<HydrateResult> {
   const loaded: Record<string, number> = {};
 
   try {

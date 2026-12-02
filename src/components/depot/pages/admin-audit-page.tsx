@@ -11,6 +11,7 @@ import { useWarehouseStore } from "@/hooks/use-warehouse-store";
 import { isSiteInScope } from "@/lib/depot-access";
 import { SITE_NAMES, type SiteCode } from "@/lib/depot-demo-data";
 import { exportAuditCsv } from "@/lib/depot-admin/rules";
+import { VirtualList } from "@/lib/depot-perf/virtual-list";
 
 export function AdminAuditPage() {
   const { siteScope, role } = useDepotShell();
@@ -91,7 +92,7 @@ export function AdminAuditPage() {
   }
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Audit log & data</h1>
         <AdminTabs />
@@ -124,7 +125,7 @@ export function AdminAuditPage() {
 
       <section className="glass-panel space-y-2 rounded-2xl p-4 text-sm">
         <h2 className="font-semibold">Backup status</h2>
-        <p>Last success: {admin.backup.lastSuccessAt ? new Date(admin.backup.lastSuccessAt).toLocaleString() : "—"}</p>
+        <p>Last success: {admin.backup.lastSuccessAt ? new Date(admin.backup.lastSuccessAt).toLocaleString() : ""}</p>
         <p>
           Last failure:{" "}
           {admin.backup.lastFailureAt
@@ -154,17 +155,20 @@ export function AdminAuditPage() {
 
       <section className="glass-table overflow-hidden rounded-2xl">
         <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold">Audit entries ({rows.length})</div>
-        <ul className="divide-y divide-border/60">
-          {rows.slice(0, 100).map((r, i) => (
-            <li key={`${r.when}-${i}`} className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-5">
+        <VirtualList
+          items={rows}
+          rowHeight={56}
+          height={480}
+          renderRow={(r) => (
+            <div className="grid h-14 items-center gap-1 border-b border-border/60 px-4 text-sm sm:grid-cols-5">
               <span className="text-muted-foreground">{new Date(r.when).toLocaleString()}</span>
               <span>{r.who}</span>
               <span>{r.action}</span>
               <span className="truncate">{r.record}</span>
               <span className="text-muted-foreground">{r.siteLabel}</span>
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
+        />
       </section>
     </div>
   );

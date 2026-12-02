@@ -42,6 +42,7 @@ import {
 import { canAccessDepotPath, availableSiteScopes, isWarehouseSwitchLocked } from "@/lib/depot-access";
 import { ROLE_LABELS, SITE_NAMES, type DepotRole, type SiteCode, type SiteScope } from "@/lib/depot-demo-data";
 import { supabase } from "@/integrations/supabase/client";
+import { clearDepotHydrateCache } from "@/lib/depot-live/hydrate";
 import { clearDemoSession } from "@/lib/depot-warehouse/session";
 import { useCommsStore } from "@/hooks/use-comms-store";
 import { useWarehouseStore } from "@/hooks/use-warehouse-store";
@@ -219,6 +220,7 @@ export function AppShell({
     await queryClient.cancelQueries();
     queryClient.clear();
     clearDemoSession();
+    clearDepotHydrateCache();
     const { error } = await supabase.auth.signOut();
     if (error) toast.error("You could not be signed out. Please try again.");
     await navigate({ to: "/login", replace: true });
@@ -522,7 +524,7 @@ export function AppShell({
                 aria-label="Global search"
                 className="mt-4 bg-background/70"
               />
-              <div className="mt-3 max-h-[50vh] space-y-3 overflow-y-auto">
+              <div className="depot-panel-in mt-3 max-h-[50vh] space-y-3 overflow-y-auto">
                 <div>
                   <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Pages</p>
                   {searchItems.map((item) => {

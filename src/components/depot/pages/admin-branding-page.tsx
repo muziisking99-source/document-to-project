@@ -15,7 +15,7 @@ export function AdminBrandingPage() {
 
   if (session.role !== "owner") {
     return (
-      <div className="depot-page-in space-y-4">
+      <div className="depot-stagger space-y-4">
         <section className="glass-panel space-y-3 rounded-2xl p-4">
           <h1 className="text-lg font-semibold">Admin · Documents & branding</h1>
           <AdminTabs />
@@ -26,7 +26,7 @@ export function AdminBrandingPage() {
   }
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel space-y-3 rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Admin · Documents & branding</h1>
         <AdminTabs />

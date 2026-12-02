@@ -3,7 +3,7 @@ import { useAccountingStore } from "@/hooks/use-accounting-store";
 export function AccountingAuditPage() {
   const store = useAccountingStore();
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Audit</h1>
         <p className="mt-1 text-sm text-muted-foreground">

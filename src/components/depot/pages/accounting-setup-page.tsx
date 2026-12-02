@@ -21,7 +21,7 @@ export function AccountingSetupPage() {
   const isOwner = session.role === "owner";
 
   return (
-    <div className="depot-page-in space-y-4">
+    <div className="depot-stagger space-y-4">
       <section className="glass-panel rounded-2xl p-4">
         <h1 className="text-lg font-semibold">Accounting · Setup</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -121,7 +121,7 @@ export function AccountingSetupPage() {
           <ul className="space-y-1 text-sm">
             {store.matchRules.map((r) => (
               <li key={r.id}>
-                {r.kind}: {r.pattern} — {r.note}
+                {r.kind}: {r.pattern}  {r.note}
               </li>
             ))}
           </ul>
