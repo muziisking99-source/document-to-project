@@ -4,14 +4,54 @@ export function isDepotRole(value: string | null | undefined): value is DepotRol
   return value === "owner" || value === "site_admin" || value === "supervisor" || value === "clerk_picker" || value === "finance";
 }
 
+const FINANCE_PATHS = new Set([
+  "/expenses",
+  "/accounting",
+  "/accounting/suppliers",
+  "/accounting/invoices",
+  "/accounting/payments",
+  "/accounting/income",
+  "/accounting/books",
+  "/accounting/bank-recon",
+  "/accounting/setup",
+  "/accounting/audit",
+]);
+
+const CLERK_BLOCKED = new Set([
+  "/purchases",
+  "/expenses",
+  "/bank-recon",
+  "/reports",
+  "/accounting",
+  "/accounting/suppliers",
+  "/accounting/invoices",
+  "/accounting/payments",
+  "/accounting/income",
+  "/accounting/books",
+  "/accounting/bank-recon",
+  "/accounting/setup",
+  "/accounting/audit",
+  "/admin",
+]);
+
 export function canAccessDepotPath(role: DepotRole, pathname: string) {
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
   const isAccountingPath = pathname === "/accounting" || pathname.startsWith("/accounting/");
-  const financeOpsPaths = pathname === "/expenses" || pathname.startsWith("/expenses");
+  const isExpenses = pathname === "/expenses" || pathname.startsWith("/expenses");
+  const isFinanceOpsDup = pathname === "/bank-recon" || pathname.startsWith("/bank-recon");
 
   if (isAdminPath) return role === "owner" || role === "site_admin";
   if (isAccountingPath) return role === "owner" || role === "finance";
-  if (role === "finance") return financeOpsPaths;
+  if (isFinanceOpsDup) return role === "owner" || role === "finance";
+  if (role === "finance") return isExpenses || FINANCE_PATHS.has(pathname);
+  if (role === "clerk_picker") {
+    if (CLERK_BLOCKED.has(pathname) || isAccountingPath || isAdminPath) return false;
+    return true;
+  }
+  if (role === "supervisor") {
+    if (isAccountingPath || isAdminPath || isFinanceOpsDup) return false;
+    return true;
+  }
   return true;
 }
 

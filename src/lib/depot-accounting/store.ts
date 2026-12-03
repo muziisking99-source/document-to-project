@@ -14,6 +14,8 @@ import {
 } from "@/lib/depot-accounting/rules";
 import { depotId } from "@/lib/depot-live/ids";
 import {
+  persistBankLineMatch,
+  persistBankStatement,
   persistDoeClaim,
   persistDoeReceipt,
   persistExpense,
@@ -147,6 +149,7 @@ export type ExpenseRecord = {
   status: "draft" | "pending" | "approved" | "paid" | "cancelled";
   periodYear: number;
   periodMonth: number;
+  createdBy: string | null;
 };
 
 export type DoeClaim = {
@@ -311,6 +314,7 @@ class DepotAccountingStore {
       status: "approved",
       periodYear: 2026,
       periodMonth: 3,
+      createdBy: "user-finance",
     },
   ];
   doeClaims: DoeClaim[] = [];
@@ -318,6 +322,9 @@ class DepotAccountingStore {
   journals: JournalEntry[] = [];
   audit: AccountingAudit[] = [];
   private listeners = new Set<() => void>();
+  private version = 0;
+
+  getVersion = () => this.version;
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -325,6 +332,7 @@ class DepotAccountingStore {
   };
 
   private emit() {
+    this.version += 1;
     this.listeners.forEach((fn) => fn());
   }
 
@@ -386,6 +394,11 @@ class DepotAccountingStore {
 
   hydrateJournals(rows: JournalEntry[]) {
     this.journals = rows;
+    this.emit();
+  }
+
+  hydrateBankLines(rows: BankLine[]) {
+    this.bankLines = rows;
     this.emit();
   }
 
@@ -497,6 +510,7 @@ class DepotAccountingStore {
     if (!supplier) throw new Error("Supplier not found");
     supplier.status = status;
     this.log(actor, status === "disabled" ? "supplier_disable" : "supplier_enable", supplier.name);
+    void persistSupplier(supplier);
     this.emit();
   }
 
@@ -518,7 +532,12 @@ class DepotAccountingStore {
       if (!supplier) throw new Error("Supplier not found");
       supplier.name = input.name;
       supplier.vatNumber = input.vatNumber;
+      supplier.bankName = input.bankName;
+      supplier.branchCode = input.branchCode;
+      supplier.accountNumber = input.accountNumber;
+      supplier.accountName = input.accountName;
       this.log(actor, "supplier_update", supplier.name);
+      void persistSupplier(supplier);
       this.emit();
       return supplier;
     }
@@ -593,9 +612,27 @@ class DepotAccountingStore {
       supplier.accountName = pending.newAccountName;
       pending.status = "approved";
       this.log(actor, "bank_change_applied", supplier.name);
+      void persistSupplier(supplier);
     } else {
       this.log(actor, "bank_change_partial_approval", supplier.name);
     }
+    this.emit();
+  }
+
+  rejectBankChange(actor: Actor, supplierId: string) {
+    this.ensureAccounting(actor);
+    if (actor.role !== "owner" && actor.role !== "finance") {
+      throw new Error("Only Owner or Finance can reject bank changes.");
+    }
+    const supplier = this.suppliers.find((s) => s.id === supplierId);
+    if (!supplier?.pendingBank || supplier.pendingBank.status !== "pending") {
+      throw new Error("No pending bank change");
+    }
+    if (supplier.pendingBank.proposedBy === actor.id) {
+      throw new Error("You cannot reject a bank change you proposed.");
+    }
+    supplier.pendingBank.status = "rejected";
+    this.log(actor, "bank_change_rejected", supplier.name);
     this.emit();
   }
 
@@ -694,9 +731,19 @@ class DepotAccountingStore {
     const po = this.purchaseOrders.find((p) => p.id === input.poId);
     const grn = this.grns.find((g) => g.id === input.grnId);
     if (!po || !grn) throw new Error("PO and GRN are required for three-way match.");
-    const lines = input.lines.map((l, i) => {
-      const poLine = po.lines[i] ?? po.lines[0];
-      const grnLine = grn.lines[i] ?? grn.lines[0];
+    if (!input.lines.length) throw new Error("Add at least one invoice line.");
+    if (this.invoices.some((i) => i.supplierId === input.supplierId && i.number === input.number)) {
+      throw new Error("Duplicate invoice number for this supplier.");
+    }
+    const lines = input.lines.map((l) => {
+      if (l.qty <= 0 || l.unitCost < 0) throw new Error("Line quantity must be > 0 and cost cannot be negative.");
+      const desc = l.description.trim().toLowerCase();
+      const poLine =
+        po.lines.find((p) => p.description.trim().toLowerCase() === desc) ??
+        po.lines.find((p) => p.description.toLowerCase().includes(desc) || desc.includes(p.description.toLowerCase()));
+      const grnLine =
+        grn.lines.find((g) => g.description.trim().toLowerCase() === desc) ??
+        grn.lines.find((g) => g.description.toLowerCase().includes(desc) || desc.includes(g.description.toLowerCase()));
       return {
         id: uid("il"),
         description: l.description,
@@ -707,13 +754,26 @@ class DepotAccountingStore {
         grnQty: grnLine?.qty ?? 0,
       };
     });
-    const match = threeWayMatch({
-      poQty: lines[0]?.poQty ?? 0,
-      grnQty: lines[0]?.grnQty ?? 0,
-      invoiceQty: lines[0]?.qty ?? 0,
-      poUnitCost: po.lines[0]?.unitCost ?? 0,
-      invoiceUnitCost: lines[0]?.unitCost ?? 0,
+    const matchStatuses = lines.map((line) => {
+      const poLine =
+        po.lines.find((p) => p.description.trim().toLowerCase() === line.description.trim().toLowerCase()) ??
+        po.lines[0];
+      return threeWayMatch({
+        poQty: line.poQty,
+        grnQty: line.grnQty,
+        invoiceQty: line.qty,
+        poUnitCost: poLine?.unitCost ?? 0,
+        invoiceUnitCost: line.unitCost,
+      });
     });
+    const allMatched = matchStatuses.every((m) => m.status === "matched");
+    const firstException = matchStatuses.find((m) => m.status === "exception");
+    const match = allMatched
+      ? { status: "matched" as const, reason: null as string | null }
+      : {
+          status: "exception" as const,
+          reason: firstException?.reason ?? "Line quantities do not match PO/GRN.",
+        };
     const subtotal = lines.reduce((s, l) => s + l.qty * l.unitCost, 0);
     const vatAmount = lines.reduce((s, l) => s + l.qty * l.unitCost * l.vatRate, 0);
     const [year, month] = input.invoiceDate.split("-").map(Number);
@@ -744,26 +804,48 @@ class DepotAccountingStore {
     return invoice;
   }
 
-  approveInvoiceException(actor: Actor, invoiceId: string) {
+  approveInvoiceException(actor: Actor, invoiceId: string, reason: string) {
     this.ensureAccounting(actor);
+    if (!reason.trim()) throw new Error("A reason is required to approve a match exception.");
     const invoice = this.invoices.find((i) => i.id === invoiceId);
     if (!invoice) throw new Error("Invoice not found");
     if (invoice.matchStatus !== "exception") throw new Error("Invoice has no match exception.");
     invoice.matchStatus = "exception_approved";
     invoice.exceptionApprovedBy = actor.id;
+    invoice.exceptionReason = `${invoice.exceptionReason ?? "Exception"} · approved: ${reason.trim()}`;
     this.log(actor, "invoice_exception_approved", invoice.number);
+    void persistSupplierInvoice(invoice);
     this.emit();
+  }
+
+  rejectPurchaseOrder(actor: Actor, poId: string, reason: string) {
+    if (!reason.trim()) throw new Error("A reject reason is required.");
+    const po = this.purchaseOrders.find((p) => p.id === poId);
+    if (!po) throw new Error("PO not found");
+    if (po.status !== "pending") throw new Error("Only pending POs can be rejected.");
+    po.status = "rejected";
+    this.log(actor, "po_rejected", `${po.number} · ${reason.trim()}`);
+    void persistPurchaseOrder(po);
+    this.emit();
+    return po;
   }
 
   createPaymentRun(actor: Actor, invoiceIds: string[]) {
     this.ensureAccounting(actor);
     if (!invoiceIds.length) throw new Error("Select at least one invoice.");
+    const lineAmounts: Record<string, number> = {};
     for (const id of invoiceIds) {
       const inv = this.invoices.find((i) => i.id === id);
       if (!inv) throw new Error("Invoice not found");
       if (!isInvoicePayable({ matchStatus: inv.matchStatus })) {
         throw new Error(`Invoice ${inv.number} is not payable until three-way match passes or exception is approved.`);
       }
+      if (inv.status === "paid") throw new Error(`Invoice ${inv.number} is already paid.`);
+      const alreadyInRun = this.paymentRuns.some(
+        (r) => (r.status === "pending" || r.status === "approved") && r.invoiceIds.includes(id),
+      );
+      if (alreadyInRun) throw new Error(`Invoice ${inv.number} is already on another payment run.`);
+      lineAmounts[id] = inv.total;
     }
     const n = this.paymentRuns.length + 1;
     const run: PaymentRun = {
@@ -779,7 +861,7 @@ class DepotAccountingStore {
     };
     this.paymentRuns.unshift(run);
     this.log(actor, "payment_run_created", run.number);
-    void persistPaymentRun(run);
+    void persistPaymentRun({ ...run, lineAmounts });
     this.emit();
     return run;
   }
@@ -844,8 +926,37 @@ class DepotAccountingStore {
       }
       run.status = "paid";
       this.log(actor, "payment_dual_approved_exported", run.number);
+      for (const invoiceId of run.invoiceIds) {
+        const inv = this.invoices.find((i) => i.id === invoiceId);
+        if (inv) {
+          void persistSupplierInvoice({
+            id: inv.id,
+            site: inv.site,
+            supplierId: inv.supplierId,
+            poId: inv.poId,
+            grnId: inv.grnId,
+            number: inv.number,
+            invoiceDate: inv.invoiceDate,
+            subtotal: inv.subtotal,
+            vatAmount: inv.vatAmount,
+            total: inv.total,
+            matchStatus: inv.matchStatus,
+            exceptionReason: inv.exceptionReason,
+            attachmentPath: inv.attachmentPath,
+            status: inv.status,
+            periodYear: inv.periodYear,
+            periodMonth: inv.periodMonth,
+            lines: inv.lines,
+          });
+        }
+      }
     }
-    void persistPaymentRun(run);
+    const lineAmounts: Record<string, number> = {};
+    for (const invoiceId of run.invoiceIds) {
+      const inv = this.invoices.find((i) => i.id === invoiceId);
+      if (inv) lineAmounts[invoiceId] = inv.total;
+    }
+    void persistPaymentRun({ ...run, lineAmounts });
     this.emit();
     return run;
   }
@@ -895,6 +1006,7 @@ class DepotAccountingStore {
       status: "pending",
       periodYear: year ?? 2026,
       periodMonth: month ?? 1,
+      createdBy: actor.id,
     };
     this.expenses.unshift(expense);
     this.log(actor, "expense_created", expense.number);
@@ -907,6 +1019,9 @@ class DepotAccountingStore {
     this.ensureAccounting(actor);
     const expense = this.expenses.find((e) => e.id === expenseId);
     if (!expense) throw new Error("Expense not found");
+    if (expense.createdBy && expense.createdBy === actor.id) {
+      throw new Error("You cannot approve an expense you created.");
+    }
     expense.status = "approved";
     this.log(actor, "expense_approved", expense.number);
     void persistExpense({ ...expense, createdBy: actor.id });
@@ -1169,7 +1284,13 @@ class DepotAccountingStore {
   importFnbCsv(actor: Actor, filename: string, csvText: string) {
     this.ensureAccounting(actor);
     const parsed = parseFnbCsv(csvText);
-    const created = parsed.map((row) => {
+    const created: BankLine[] = [];
+    for (const row of parsed) {
+      const dedupeKey = `${row.txnDate}|${row.amount}|${row.reference || row.description}`;
+      const isDuplicate = this.bankLines.some(
+        (l) => `${l.txnDate}|${l.amount}|${l.reference || l.description}` === dedupeKey,
+      );
+      if (isDuplicate) continue;
       const line: BankLine = {
         id: uid("bnk"),
         txnDate: row.txnDate,
@@ -1194,10 +1315,18 @@ class DepotAccountingStore {
         line.status = "suggested";
         line.suggestedPaymentRunId = suggestion.candidateId;
       }
-      return line;
-    });
+      created.push(line);
+    }
     this.bankLines.unshift(...created);
     this.log(actor, "fnb_csv_imported", `${filename} · ${created.length} rows`);
+    if (created.length) {
+      void persistBankStatement({
+        id: uid("bstmt"),
+        filename,
+        importedBy: actor.id,
+        lines: created,
+      });
+    }
     this.emit();
     return created;
   }
@@ -1209,6 +1338,12 @@ class DepotAccountingStore {
     if (!line.suggestedPaymentRunId) throw new Error("No suggested match to confirm.");
     line.status = "confirmed";
     this.log(actor, "bank_match_confirmed", line.reference || line.description);
+    void persistBankLineMatch({
+      id: line.id,
+      status: line.status,
+      suggestedPaymentRunId: line.suggestedPaymentRunId,
+      confirmedBy: actor.id,
+    });
     this.emit();
   }
 }

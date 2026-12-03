@@ -48,8 +48,61 @@ export default defineConfig({
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    // Split each route into its own chunk so Vite does not transform every
+    // depot/admin/accounting page on cold start and every HMR cycle.
+    router: {
+      autoCodeSplitting: true,
+    },
   },
   vite: {
     plugins: [silenceClientAbortLogs()],
+    optimizeDeps: {
+      // Pre-bundle heavy / many-module packages so the first request does not
+      // stall on a mid-session re-optimize (Radix, charts, PDF, icons).
+      include: [
+        "react",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "react-dom",
+        "react-dom/client",
+        "@tanstack/react-router",
+        "@tanstack/react-query",
+        "@tanstack/react-router > @tanstack/react-store",
+        "lucide-react",
+        "recharts",
+        "jspdf",
+        "date-fns",
+        "cmdk",
+        "sonner",
+        "zod",
+        "class-variance-authority",
+        "clsx",
+        "tailwind-merge",
+        "@radix-ui/react-dialog",
+        "@radix-ui/react-dropdown-menu",
+        "@radix-ui/react-select",
+        "@radix-ui/react-tabs",
+        "@radix-ui/react-tooltip",
+        "@radix-ui/react-popover",
+        "@radix-ui/react-checkbox",
+        "@radix-ui/react-switch",
+        "@radix-ui/react-slot",
+        "@radix-ui/react-label",
+        "@radix-ui/react-scroll-area",
+        "@supabase/supabase-js",
+        "@lovable.dev/cloud-auth-js",
+        "@lovable.dev/cloud-auth-js/react",
+      ],
+    },
+    server: {
+      warmup: {
+        clientFiles: [
+          "./src/routes/__root.tsx",
+          "./src/routes/_app.tsx",
+          "./src/routes/_app/dashboard.tsx",
+          "./src/components/depot/app-shell.tsx",
+        ],
+      },
+    },
   },
 });

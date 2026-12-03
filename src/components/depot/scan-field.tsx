@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-type ScanStatus = "idle" | "saving" | "saved" | "retrying" | "error";
+type ScanStatus = "idle" | "saving" | "saved" | "retrying" | "error" | "unknown" | "wrong";
 
 export function ScanField({
   onScan,
@@ -10,7 +11,7 @@ export function ScanField({
   placeholder = "Scan barcode…",
   persistStatus,
 }: {
-  onScan: (code: string) => void | Promise<void>;
+  onScan: (code: string) => void | Promise<void> | { ignored?: boolean; unknown?: boolean; wrongItem?: boolean; message?: string } | Promise<{ ignored?: boolean; unknown?: boolean; wrongItem?: boolean; message?: string }>;
   disabled?: boolean;
   placeholder?: string;
   /** Optional external status from parent (e.g. live persist). */
@@ -18,25 +19,48 @@ export function ScanField({
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<ScanStatus>("idle");
+  const [manual, setManual] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
   const shown = persistStatus ?? status;
 
   useEffect(() => {
     if (!disabled) ref.current?.focus();
-  }, [disabled]);
+  }, [disabled, status]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const value = ref.current?.value.trim() ?? "";
     if (!value) return;
     setStatus("saving");
+    setDetail(null);
     try {
-      await onScan(value);
-      setStatus("saved");
-      window.setTimeout(() => setStatus("idle"), 1200);
-    } catch {
-      setStatus("retrying");
-      window.setTimeout(() => setStatus("error"), 400);
-      window.setTimeout(() => setStatus("idle"), 2500);
+      const result = await onScan(value);
+      if (result && typeof result === "object") {
+        if (result.ignored) {
+          setStatus("idle");
+          setDetail("Duplicate ignored");
+        } else if (result.unknown || result.wrongItem) {
+          setStatus(result.unknown ? "unknown" : "wrong");
+          setDetail(result.message ?? (result.unknown ? "Unknown barcode" : "Wrong item"));
+          window.setTimeout(() => {
+            setStatus("idle");
+            setDetail(null);
+          }, 2500);
+        } else {
+          setStatus("saved");
+          window.setTimeout(() => setStatus("idle"), 1200);
+        }
+      } else {
+        setStatus("saved");
+        window.setTimeout(() => setStatus("idle"), 1200);
+      }
+    } catch (error) {
+      setStatus("error");
+      setDetail(error instanceof Error ? error.message : "Scan failed");
+      window.setTimeout(() => {
+        setStatus("idle");
+        setDetail(null);
+      }, 2500);
     }
     if (ref.current) ref.current.value = "";
     ref.current?.focus();
@@ -50,8 +74,12 @@ export function ScanField({
         : shown === "retrying"
           ? "Retrying…"
           : shown === "error"
-            ? "Not saved · retry scan"
-            : null;
+            ? detail ?? "Not saved · retry scan"
+            : shown === "unknown"
+              ? detail ?? "Unknown barcode"
+              : shown === "wrong"
+                ? detail ?? "Wrong item"
+                : detail;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-1">
@@ -60,20 +88,29 @@ export function ScanField({
           ref={ref}
           disabled={disabled || shown === "saving"}
           placeholder={placeholder}
-          className="h-12 flex-1 text-base"
+          className="h-11 min-h-11 flex-1 text-base"
           autoComplete="off"
-          inputMode="none"
+          inputMode={manual ? "text" : "none"}
           aria-label="Barcode scan field"
           aria-busy={shown === "saving"}
         />
+        <Button type="button" variant="outline" className="h-11 min-h-11 shrink-0" onClick={() => setManual((v) => !v)}>
+          {manual ? "Scanner" : "Type"}
+        </Button>
         <button type="submit" className="sr-only">
           Submit scan
         </button>
       </div>
       {statusLabel && (
         <p
-          key={shown}
-          className={`depot-pop text-xs ${shown === "error" ? "text-depot-danger" : shown === "saved" ? "text-primary" : "text-muted-foreground"}`}
+          key={`${shown}-${statusLabel}`}
+          className={`depot-pop text-xs ${
+            shown === "error" || shown === "unknown" || shown === "wrong"
+              ? "text-depot-danger"
+              : shown === "saved"
+                ? "text-primary"
+                : "text-muted-foreground"
+          }`}
           aria-live="polite"
         >
           {statusLabel}

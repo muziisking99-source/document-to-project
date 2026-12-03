@@ -114,7 +114,7 @@ describe("gap close: expenses, DOE, books, access", () => {
       lines: [{ description: "Maize", qty: 10, unitCost: 40 }],
     });
     if (inv.matchStatus === "exception") {
-      accountingStore.approveInvoiceException(finance, inv.id);
+      accountingStore.approveInvoiceException(finance, inv.id, "Qty variance accepted for gap-close test");
     }
     const run = accountingStore.createPaymentRun(finance, [inv.id]);
     // Owner + finance distinct

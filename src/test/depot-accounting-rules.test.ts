@@ -164,7 +164,7 @@ describe("depot accounting store integration", () => {
     expect(exceptionInvoice.matchStatus).toBe("exception");
     expect(() => accountingStore.createPaymentRun(finance, [exceptionInvoice.id])).toThrow(/not payable/);
 
-    accountingStore.approveInvoiceException(owner, exceptionInvoice.id);
+    accountingStore.approveInvoiceException(owner, exceptionInvoice.id, "Accepted variance for test");
     const run = accountingStore.createPaymentRun(finance, [exceptionInvoice.id]);
     accountingStore.approvePaymentRun(finance, run.id);
     expect(run.status).toBe("pending");

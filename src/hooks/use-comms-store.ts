@@ -5,8 +5,8 @@ import { commsStore } from "@/lib/depot-comms/store";
 export function useCommsStore() {
   useSyncExternalStore(
     commsStore.subscribe,
-    () => commsStore,
-    () => commsStore,
+    commsStore.getVersion,
+    commsStore.getVersion,
   );
   return commsStore;
 }

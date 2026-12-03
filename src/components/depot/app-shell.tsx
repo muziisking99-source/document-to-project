@@ -43,11 +43,13 @@ import { canAccessDepotPath, availableSiteScopes, isWarehouseSwitchLocked } from
 import { ROLE_LABELS, SITE_NAMES, type DepotRole, type SiteCode, type SiteScope } from "@/lib/depot-demo-data";
 import { supabase } from "@/integrations/supabase/client";
 import { clearDepotHydrateCache } from "@/lib/depot-live/hydrate";
+import { resetDepotStores } from "@/lib/depot-live/reset-stores";
 import { clearDemoSession } from "@/lib/depot-warehouse/session";
 import { useCommsStore } from "@/hooks/use-comms-store";
 import { useWarehouseStore } from "@/hooks/use-warehouse-store";
 import { useAccountingStore } from "@/hooks/use-accounting-store";
 import { useAdminStore } from "@/hooks/use-admin-store";
+import { useSyncStatusStore } from "@/hooks/use-sync-status-store";
 import { useDepotAuth } from "@/lib/depot-auth-context";
 import { commsActorFromSession } from "@/lib/depot-comms/store";
 
@@ -79,15 +81,14 @@ export function useDepotShell() {
 }
 
 const OPERATIONS_LINKS = [
-  { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-  { label: "Receiving", path: "/receiving", icon: ArrowDownToLine },
-  { label: "Dispatch / Picking", path: "/picking", icon: PackageOpen },
-  { label: "Stock", path: "/stock", icon: Boxes },
-  { label: "Purchases & Suppliers", path: "/purchases", icon: ShoppingCart },
-  { label: "Expenses", path: "/expenses", icon: ReceiptText },
-  { label: "Bank Recon", path: "/bank-recon", icon: CircleDollarSign },
-  { label: "Routes", path: "/routes", icon: Map },
-  { label: "Reports", path: "/reports", icon: FileBarChart },
+  { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard, roles: ["owner", "site_admin", "supervisor", "clerk_picker"] },
+  { label: "Receiving", path: "/receiving", icon: ArrowDownToLine, roles: ["owner", "site_admin", "supervisor", "clerk_picker"] },
+  { label: "Dispatch / Picking", path: "/picking", icon: PackageOpen, roles: ["owner", "site_admin", "supervisor", "clerk_picker"] },
+  { label: "Stock", path: "/stock", icon: Boxes, roles: ["owner", "site_admin", "supervisor", "clerk_picker"] },
+  { label: "Purchases & Suppliers", path: "/purchases", icon: ShoppingCart, roles: ["owner", "site_admin", "supervisor"] },
+  { label: "Expenses", path: "/expenses", icon: ReceiptText, roles: ["owner", "site_admin", "finance"] },
+  { label: "Routes", path: "/routes", icon: Map, roles: ["owner", "site_admin", "supervisor", "clerk_picker"] },
+  { label: "Reports", path: "/reports", icon: FileBarChart, roles: ["owner", "site_admin", "supervisor"] },
 ] as const;
 
 const ACCOUNTING_LINKS = [
@@ -170,6 +171,8 @@ export function AppShell({
   const warehouse = useWarehouseStore();
   const accounting = useAccountingStore();
   const admin = useAdminStore();
+  const syncStatus = useSyncStatusStore();
+  const syncFailure = syncStatus.retryHint();
   const commsActor = commsActorFromSession(session);
   const unread = comms.unreadCount(profile.id);
   const myInbox = comms.inboxFor(profile.id).slice(0, 8);
@@ -181,19 +184,25 @@ export function AppShell({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === "undefined") return false;
-    return document.documentElement.classList.contains("dark") || window.localStorage.getItem("depot.theme") === "dark";
+    return window.localStorage.getItem("depot.theme") === "dark";
   });
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
     window.localStorage.setItem("depot.theme", darkMode ? "dark" : "light");
   }, [darkMode]);
+
+  useEffect(() => {
+    if (syncFailure) {
+      toast.error(`Not synced · ${syncFailure.area}`, { id: "depot-sync-failure" });
+    }
+  }, [syncFailure?.id]);
   const siteScopes = availableSiteScopes(role, profile.siteCode);
   const switchLocked = isWarehouseSwitchLocked(role);
   const path = location.pathname;
   const pageTitle = PAGE_TITLES[path] ?? "Depot";
 
-  const visibleOperations = role === "finance" ? [] : OPERATIONS_LINKS;
+  const visibleOperations = OPERATIONS_LINKS.filter((item) => (item.roles as readonly DepotRole[]).includes(role));
   const visibleAccounting = role === "owner" || role === "finance" ? ACCOUNTING_LINKS : [];
   const visibleAdmin = role === "owner" || role === "site_admin";
   const contextValue = useMemo(
@@ -206,6 +215,11 @@ export function AppShell({
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setCommandOpen(true);
+      }
+      if (event.key === "Escape") {
+        setCommandOpen(false);
+        setNotificationsOpen(false);
+        setMobileNavOpen(false);
       }
     };
     window.addEventListener("keydown", handleShortcut);
@@ -221,6 +235,7 @@ export function AppShell({
     queryClient.clear();
     clearDemoSession();
     clearDepotHydrateCache();
+    resetDepotStores();
     const { error } = await supabase.auth.signOut();
     if (error) toast.error("You could not be signed out. Please try again.");
     await navigate({ to: "/login", replace: true });
@@ -239,9 +254,27 @@ export function AppShell({
   const poHits = accounting.purchaseOrders
     .filter((p) => !q || p.number.toLowerCase().includes(q))
     .slice(0, 6);
+  const orderHits = warehouse.orders
+    .filter((o) => !q || o.number.toLowerCase().includes(q) || o.schoolName.toLowerCase().includes(q))
+    .slice(0, 6);
+  const invoiceHits = accounting.invoices
+    .filter((i) => !q || i.number.toLowerCase().includes(q))
+    .slice(0, 6);
+  const supplierHits = accounting.suppliers
+    .filter((s) => !q || s.name.toLowerCase().includes(q))
+    .slice(0, 6);
+  const barcodeHits = [...warehouse.barcodeMap.entries()]
+    .filter(([code]) => !!q && code.toLowerCase().includes(q))
+    .slice(0, 6);
   const userHits = admin.users
     .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
     .slice(0, 6);
+  const actionHits = [
+    { label: "New GRN", path: "/receiving", roles: ["owner", "site_admin", "supervisor", "clerk_picker"] },
+    { label: "Start pick", path: "/picking", roles: ["owner", "site_admin", "supervisor", "clerk_picker"] },
+    { label: "Open expenses", path: "/expenses", roles: ["owner", "site_admin", "finance"] },
+  ].filter((a) => a.roles.includes(role) && (!q || a.label.toLowerCase().includes(q)));
+  const canOpenAdmin = role === "owner" || role === "site_admin";
 
   return (
     <DepotShellContext.Provider value={contextValue}>
@@ -280,6 +313,9 @@ export function AppShell({
             </div>
 
             <nav className="depot-soft-scrollbar flex-1 space-y-0.5 overflow-y-auto" aria-label="Depot sections">
+              {visibleOperations.length > 0 && (
+                <p className="depot-section-label px-2.5 pb-1.5 !text-muted-foreground">Operations</p>
+              )}
               {visibleOperations.map((item) => {
                 const Icon = item.icon;
                 const active = isActivePath(path, item.path);
@@ -288,7 +324,7 @@ export function AppShell({
                     key={item.path}
                     to={item.path}
                     aria-current={active ? "page" : undefined}
-                    className={`depot-nav-link flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
+                    className={`depot-nav-link flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 truncate">{item.label}</span>
@@ -307,7 +343,7 @@ export function AppShell({
                         key={item.path}
                         to={item.path}
                         aria-current={active ? "page" : undefined}
-                        className={`depot-nav-link flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
+                        className={`depot-nav-link flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${active ? "is-active" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
                       >
                         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span className="min-w-0 truncate">{item.label.replace("Accounting · ", "")}</span>
@@ -323,7 +359,7 @@ export function AppShell({
                   <Link
                     to="/admin"
                     aria-current={path.startsWith("/admin") ? "page" : undefined}
-                    className={`depot-nav-link flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${path.startsWith("/admin") ? "is-active" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
+                    className={`depot-nav-link flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${path.startsWith("/admin") ? "is-active" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
                   >
                     <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>Admin</span>
@@ -362,11 +398,28 @@ export function AppShell({
                 </Button>
                 <div className="min-w-0">
                   <h1 className="truncate text-base font-bold tracking-tight leading-5">{pageTitle}</h1>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">Eastern Cape · Example data</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Eastern Cape · {session.mode === "live" ? "Live" : "Example data"}
+                  </p>
                 </div>
               </div>
 
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+                {(syncStatus.failures.length > 0 || syncStatus.hydrateError) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 border-depot-warning/40 text-depot-warning"
+                    onClick={() => {
+                      syncStatus.clearFailures();
+                      syncStatus.clearHydrateError();
+                      clearDepotHydrateCache();
+                      toast.message("Retry sync on next navigation");
+                    }}
+                  >
+                    Not synced
+                  </Button>
+                )}
                 <Select value={siteScope} onValueChange={(value) => setSiteScope(value as SiteScope)} disabled={switchLocked}>
                   <SelectTrigger aria-label="Selected warehouse" className="h-9 w-full min-w-[160px] bg-muted/60 sm:w-[180px]">
                     <Building2 className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -405,14 +458,16 @@ export function AppShell({
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Notifications"
+                    aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
                     title="Notifications"
                     onClick={() => setNotificationsOpen((open) => !open)}
-                    className="relative"
+                    className="relative min-h-11 min-w-11"
                   >
                     <Bell />
                     {unread > 0 && (
-                      <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-depot-warning" aria-hidden="true" />
+                      <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-depot-warning px-1 text-[10px] font-bold text-white">
+                        {unread > 9 ? "9+" : unread}
+                      </span>
                     )}
                   </Button>
                   {notificationsOpen && (
@@ -442,7 +497,7 @@ export function AppShell({
                             <p className="text-muted-foreground line-clamp-2">{item.body}</p>
                             <div className="mt-1 flex flex-wrap gap-2">
                               <Link
-                                to={item.deepLink.split("?")[0] as any}
+                                to={item.deepLink as any}
                                 className="text-xs font-semibold text-primary"
                                 onClick={() => {
                                   comms.markRead(commsActor, item.id);
@@ -525,6 +580,21 @@ export function AppShell({
                 className="mt-4 bg-background/70"
               />
               <div className="depot-panel-in mt-3 max-h-[50vh] space-y-3 overflow-y-auto">
+                {actionHits.length > 0 && (
+                  <div>
+                    <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Actions</p>
+                    {actionHits.map((item) => (
+                      <Link
+                        key={item.path + item.label}
+                        to={item.path}
+                        onClick={() => setCommandOpen(false)}
+                        className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-accent"
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
                 <div>
                   <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Pages</p>
                   {searchItems.map((item) => {
@@ -548,10 +618,10 @@ export function AppShell({
                     {schoolHits.map((s) => (
                       <Link
                         key={s.id}
-                        to="/admin/schools"
-                        search={{ focus: s.id } as any}
+                        to={canOpenAdmin ? "/admin/schools" : "/picking"}
+                        search={canOpenAdmin ? ({ focus: s.id } as any) : undefined}
                         onClick={() => setCommandOpen(false)}
-                        className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                        className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-accent"
                       >
                         {s.name} · {s.site}
                       </Link>
@@ -564,12 +634,27 @@ export function AppShell({
                     {productHits.map((p) => (
                       <Link
                         key={p.id}
-                        to="/admin/products"
-                        search={{ focus: p.id } as any}
+                        to={canOpenAdmin ? "/admin/products" : "/stock"}
+                        search={canOpenAdmin ? ({ focus: p.id } as any) : undefined}
                         onClick={() => setCommandOpen(false)}
-                        className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                        className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-accent"
                       >
                         {p.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {orderHits.length > 0 && (
+                  <div>
+                    <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Orders</p>
+                    {orderHits.map((o) => (
+                      <Link
+                        key={o.id}
+                        to="/picking"
+                        onClick={() => setCommandOpen(false)}
+                        className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                      >
+                        {o.number} · {o.schoolName}
                       </Link>
                     ))}
                   </div>
@@ -581,16 +666,63 @@ export function AppShell({
                       <Link
                         key={p.id}
                         to="/purchases"
-                        search={{ focus: p.id } as any}
                         onClick={() => setCommandOpen(false)}
-                        className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                        className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-accent"
                       >
                         {p.number} · {p.site} · {p.status}
                       </Link>
                     ))}
                   </div>
                 )}
-                {userHits.length > 0 && role !== "finance" && (
+                {invoiceHits.length > 0 && (role === "owner" || role === "finance") && (
+                  <div>
+                    <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Invoices</p>
+                    {invoiceHits.map((i) => (
+                      <Link
+                        key={i.id}
+                        to="/accounting/invoices"
+                        onClick={() => setCommandOpen(false)}
+                        className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                      >
+                        {i.number} · R{i.total.toFixed(0)}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {supplierHits.length > 0 && (role === "owner" || role === "finance") && (
+                  <div>
+                    <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Suppliers</p>
+                    {supplierHits.map((s) => (
+                      <Link
+                        key={s.id}
+                        to="/accounting/suppliers"
+                        onClick={() => setCommandOpen(false)}
+                        className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                      >
+                        {s.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {barcodeHits.length > 0 && (
+                  <div>
+                    <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Barcodes</p>
+                    {barcodeHits.map(([code, productId]) => {
+                      const product = warehouse.products.find((p) => p.id === productId);
+                      return (
+                        <Link
+                          key={code}
+                          to="/stock"
+                          onClick={() => setCommandOpen(false)}
+                          className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                        >
+                          {code} · {product?.name ?? productId}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+                {userHits.length > 0 && canOpenAdmin && (
                   <div>
                     <p className="px-3 pb-1 text-[11px] font-bold uppercase text-muted-foreground">Users</p>
                     {userHits.map((u) => (
@@ -598,14 +730,23 @@ export function AppShell({
                         key={u.id}
                         to="/admin/users"
                         onClick={() => setCommandOpen(false)}
-                        className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-accent"
+                        className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-accent"
                       >
                         {u.name} · {u.role}
                       </Link>
                     ))}
                   </div>
                 )}
-                {searchItems.length === 0 && schoolHits.length === 0 && productHits.length === 0 && poHits.length === 0 && (
+                {searchItems.length === 0 &&
+                  actionHits.length === 0 &&
+                  schoolHits.length === 0 &&
+                  productHits.length === 0 &&
+                  poHits.length === 0 &&
+                  orderHits.length === 0 &&
+                  invoiceHits.length === 0 &&
+                  supplierHits.length === 0 &&
+                  barcodeHits.length === 0 &&
+                  userHits.length === 0 && (
                   <p className="px-3 py-5 text-sm text-muted-foreground">No matches.</p>
                 )}
               </div>

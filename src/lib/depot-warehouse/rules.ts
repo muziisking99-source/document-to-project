@@ -79,12 +79,26 @@ export function deliveryDaysToWeekdays(days: string[]) {
     .filter((n): n is number => n !== undefined);
 }
 
+/** True when expiryDate is strictly before today (YYYY-MM-DD). Null expiry is treated as not expired. */
+export function isBatchExpired(expiryDate: string | null, today = new Date().toISOString().slice(0, 10)) {
+  if (expiryDate === null) return false;
+  return expiryDate < today;
+}
+
+/**
+ * Suggest FIFO deductions: earliest expiry first, skipping expired batches by default
+ * so expired food cannot be allocated to schools.
+ */
 export function suggestFifoBatch<T extends { id: string; qtyOnHand: number; expiryDate: string | null }>(
   batches: T[],
   qtyNeeded: number,
+  opts?: { today?: string; includeExpired?: boolean },
 ) {
+  const today = opts?.today ?? new Date().toISOString().slice(0, 10);
+  const includeExpired = opts?.includeExpired ?? false;
   const available = batches
     .filter((b) => b.qtyOnHand > 0)
+    .filter((b) => includeExpired || !isBatchExpired(b.expiryDate, today))
     .slice()
     .sort((a, b) => {
       if (a.expiryDate === null && b.expiryDate === null) return 0;

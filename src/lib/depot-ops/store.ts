@@ -67,6 +67,9 @@ class DepotOpsStore {
     barcodesAt: null as string | null,
   };
   private listeners = new Set<() => void>();
+  private version = 0;
+
+  getVersion = () => this.version;
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -74,17 +77,28 @@ class DepotOpsStore {
   };
 
   private emit() {
+    this.version += 1;
     this.listeners.forEach((fn) => fn());
   }
 
-  planRoute(actor: Actor, site: SiteCode, date: string) {
-    if (actor.siteCode && actor.siteCode !== site && actor.role !== "owner" && actor.role !== "finance") {
-      throw new Error("You can only plan routes for your warehouse.");
-    }
-    const schools = warehouseStore.schools.filter((s) => s.site === site && s.status === "active");
-    const orders = warehouseStore.orders.filter((o) => o.site === site && o.status !== "dispatched");
+  /** Schools due on a weekday for a site, with best-matching open/dispatched order. */
+  previewRouteStops(site: SiteCode, date: string): RouteStop[] {
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+    const weekdayLabel = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][weekday] ?? "Mon";
+    const schools = warehouseStore.schools.filter(
+      (s) =>
+        s.site === site &&
+        s.status === "active" &&
+        s.days.some((d) => d.toLowerCase().startsWith(weekdayLabel.toLowerCase().slice(0, 3))),
+    );
+    const orders = warehouseStore.orders.filter((o) => o.site === site && o.status !== "draft");
     const stops: RouteStop[] = schools.map((school) => {
-      const order = orders.find((o) => o.schoolId === school.id) ?? null;
+      const forSchool = orders.filter((o) => o.schoolId === school.id);
+      const order =
+        forSchool.find((o) => o.status === "ready" || o.status === "picking" || o.status === "short_pending") ??
+        forSchool.find((o) => o.status === "dispatched") ??
+        forSchool[0] ??
+        null;
       return {
         schoolId: school.id,
         schoolName: school.name,
@@ -93,7 +107,17 @@ class DepotOpsStore {
         orderNumber: order?.number ?? null,
       };
     });
-    const ordered = planDeliveryRoute(stops);
+    return planDeliveryRoute(stops);
+  }
+
+  planRoute(actor: Actor, site: SiteCode, date: string) {
+    if (actor.siteCode && actor.siteCode !== site && actor.role !== "owner" && actor.role !== "finance") {
+      throw new Error("You can only plan routes for your warehouse.");
+    }
+    const ordered = this.previewRouteStops(site, date);
+    if (!ordered.length) {
+      throw new Error(`No active schools deliver on that weekday for ${site}.`);
+    }
     const plan: DeliveryRoutePlan = {
       id: uid("route"),
       site,
@@ -106,6 +130,8 @@ class DepotOpsStore {
         companyName: adminStore.branding.companyName,
       }),
     };
+    // One plan per site + date — re-planning replaces the previous sheet
+    this.routes = this.routes.filter((r) => !(r.site === site && r.date === date));
     this.routes.unshift(plan);
     this.enqueueJob("pdf", `Route sheet ${site} ${date}`);
     this.emit();
@@ -138,6 +164,15 @@ class DepotOpsStore {
       }),
     });
     if (!lines.length) throw new Error("No reorder needed for this site.");
+    const descriptions = new Set(lines.map((l) => l.description));
+    const duplicateDraft = accountingStore.purchaseOrders.some(
+      (po) =>
+        po.site === site &&
+        po.status === "pending" &&
+        po.lines.length === lines.length &&
+        po.lines.every((l) => descriptions.has(l.description)),
+    );
+    if (duplicateDraft) throw new Error("A matching reorder draft already exists for this site.");
     const supplierId = accountingStore.suppliers.find((s) => s.status === "active")?.id;
     if (!supplierId) throw new Error("No active supplier.");
     const po = accountingStore.createPurchaseOrder(actor, {

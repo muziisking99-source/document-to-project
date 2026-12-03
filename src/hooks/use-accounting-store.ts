@@ -5,8 +5,8 @@ import { accountingStore } from "@/lib/depot-accounting/store";
 export function useAccountingStore() {
   useSyncExternalStore(
     accountingStore.subscribe,
-    () => accountingStore,
-    () => accountingStore,
+    accountingStore.getVersion,
+    accountingStore.getVersion,
   );
   return accountingStore;
 }

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { setDepotLiveMode } from "@/lib/depot-live/mode";
+import { syncStatusStore } from "@/lib/depot-live/sync-status";
 import { adminStore } from "@/lib/depot-admin/store";
 import { accountingStore } from "@/lib/depot-accounting/store";
 import { warehouseStore } from "@/lib/depot-warehouse/store";
@@ -7,6 +8,15 @@ import type { DepotSession } from "@/lib/depot-warehouse/session";
 import type { DemoSchool, DepotRole, SiteCode } from "@/lib/depot-demo-data";
 
 const db = () => supabase as any;
+
+async function fetchTable(label: string, query: PromiseLike<{ data: any; error: any }>) {
+  const { data, error } = await query;
+  if (error) {
+    console.warn(`[depot-live] hydrate ${label} failed`, error);
+    throw Object.assign(new Error(`${label}: ${error.message ?? "query failed"}`), { cause: error });
+  }
+  return data;
+}
 
 function asSiteCode(code: string | null | undefined): SiteCode | null {
   return code === "EL" || code === "PE" ? code : null;
@@ -45,9 +55,10 @@ export async function hydrateDepotFromLive(session: DepotSession): Promise<Hydra
 
 async function runHydrate(session: DepotSession): Promise<HydrateResult> {
   const loaded: Record<string, number> = {};
+  syncStatusStore.clearHydrateError();
 
   try {
-    const { data: sites } = await db().from("sites").select("*");
+    const sites = await fetchTable("sites", db().from("sites").select("*"));
     if (sites?.length) {
       adminStore.hydrateSites(
         sites.map((s: any) => ({
@@ -71,9 +82,160 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       if (code) siteById.set(s.id, code);
     }
 
-    const { data: schools } = await db()
-      .from("schools")
-      .select("id, name, emis, area, site_id, learners, learner_count, frequency, delivery_days, status");
+    const [
+      schools,
+      products,
+      siteSettings,
+      barcodes,
+      unmapped,
+      suppliers,
+      pendingBanks,
+      periods,
+      company,
+      profiles,
+      batches,
+      receiving,
+      orders,
+      takes,
+      pos,
+      invoices,
+      expenses,
+      doeClaims,
+      journals,
+      paymentRuns,
+      bankLines,
+      movements,
+      claims,
+    ] = await Promise.all([
+      fetchTable(
+        "schools",
+        db()
+          .from("schools")
+          .select("id, name, emis, area, site_id, learners, learner_count, frequency, delivery_days, status"),
+      ),
+      fetchTable("products", db().from("products").select("*")),
+      fetchTable("product_site_settings", db().from("product_site_settings").select("*, sites(code)")),
+      fetchTable("product_barcodes", db().from("product_barcodes").select("barcode, product_id")),
+      fetchTable(
+        "unmapped_barcodes",
+        db().from("unmapped_barcodes").select("id, code, scanned_at, site_id, grn_id, sites(code)").is("resolved_at", null),
+      ),
+      fetchTable("suppliers", db().from("suppliers").select("*")),
+      fetchTable(
+        "supplier_bank_detail_pending",
+        db().from("supplier_bank_detail_pending").select("*").eq("status", "pending"),
+      ),
+      fetchTable("accounting_periods", db().from("accounting_periods").select("*")),
+      fetchTable("company_settings", db().from("company_settings").select("*").limit(1).maybeSingle()),
+      fetchTable(
+        "profiles",
+        db().from("profiles").select("id, full_name, email, phone, role, status, site_id, sites(code)"),
+      ),
+      fetchTable(
+        "stock_batches",
+        db()
+          .from("stock_batches")
+          .select("id, site_id, product_id, batch_code, expiry_date, qty_on_hand, unit_cost, version"),
+      ),
+      fetchTable(
+        "receiving_sessions",
+        db()
+          .from("receiving_sessions")
+          .select("id, site_id, number, supplier_name, status, delivery_note_path, receiving_lines(*)")
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ),
+      fetchTable(
+        "school_orders",
+        db()
+          .from("school_orders")
+          .select(
+            "id, site_id, school_id, number, period_start, period_end, feeding_days, learner_count, status, short_reason, pod_path, schools(name), school_order_lines(*)",
+          )
+          .order("created_at", { ascending: false })
+          .limit(200),
+      ),
+      fetchTable(
+        "stock_takes",
+        db()
+          .from("stock_takes")
+          .select("id, site_id, number, take_type, status, created_by, stock_take_lines(*)")
+          .order("created_at", { ascending: false })
+          .limit(50),
+      ),
+      fetchTable(
+        "purchase_orders",
+        db()
+          .from("purchase_orders")
+          .select(
+            "id, site_id, number, supplier_id, status, require_two, approver_1_id, approver_2_id, created_by, purchase_order_lines(*)",
+          )
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ),
+      fetchTable(
+        "supplier_invoices",
+        db()
+          .from("supplier_invoices")
+          .select("*, supplier_invoice_lines(*)")
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ),
+      fetchTable(
+        "expenses",
+        db().from("expenses").select("*").order("created_at", { ascending: false }).limit(200),
+      ),
+      fetchTable(
+        "doe_claims",
+        db().from("doe_claims").select("*").order("created_at", { ascending: false }).limit(200),
+      ),
+      fetchTable(
+        "journal_entries",
+        db()
+          .from("journal_entries")
+          .select("*, journal_lines(*)")
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ),
+      fetchTable(
+        "payment_runs",
+        db()
+          .from("payment_runs")
+          .select("*, payment_run_lines(*)")
+          .order("updated_at", { ascending: false })
+          .limit(100),
+      ),
+      fetchTable(
+        "bank_statement_lines",
+        db()
+          .from("bank_statement_lines")
+          .select("id, txn_date, description, amount, reference, status, matched_payment_run_id")
+          .order("txn_date", { ascending: false })
+          .limit(500),
+      ),
+      fetchTable(
+        "stock_movements",
+        db()
+          .from("stock_movements")
+          .select("id, site_id, type, reference, created_at, actor_id, stock_movement_lines(*)")
+          .order("created_at", { ascending: false })
+          .limit(200),
+      ),
+      fetchTable(
+        "work_claims",
+        db()
+          .from("work_claims")
+          .select(
+            "id, claimable_type, claimable_id, site_id, claimed_by, session_id, claimed_at, last_activity_at, status, profiles:claimed_by(full_name)",
+          )
+          .eq("status", "active")
+          .limit(200),
+      ),
+    ]);
+
+    // company may be a single object from maybeSingle
+    const companyRow = company && !Array.isArray(company) ? company : null;
+
     if (schools?.length) {
       const mapped: DemoSchool[] = schools
         .map((s: any) => {
@@ -96,9 +258,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       warehouseStore.hydrateSchools(mapped as DemoSchool[]);
       loaded["schools"] = mapped.length;
     }
-
-    const { data: products } = await db().from("products").select("*");
-    const { data: siteSettings } = await db().from("product_site_settings").select("*, sites(code)");
     if (products?.length) {
       warehouseStore.hydrateProducts(
         products.map((p: any) => {
@@ -128,17 +287,10 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["products"] = products.length;
     }
-
-    const { data: barcodes } = await db().from("product_barcodes").select("barcode, product_id");
     if (barcodes?.length) {
       warehouseStore.hydrateBarcodes(barcodes.map((b: any) => [b.barcode as string, b.product_id as string]));
       loaded["barcodes"] = barcodes.length;
     }
-
-    const { data: unmapped } = await db()
-      .from("unmapped_barcodes")
-      .select("id, code, scanned_at, site_id, grn_id, sites(code)")
-      .is("resolved_at", null);
     if (unmapped) {
       warehouseStore.hydrateUnmapped(
         unmapped.map((u: any) => ({
@@ -151,12 +303,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["unmapped"] = unmapped.length;
     }
-
-    const { data: suppliers } = await db().from("suppliers").select("*");
-    const { data: pendingBanks } = await db()
-      .from("supplier_bank_detail_pending")
-      .select("*")
-      .eq("status", "pending");
     if (suppliers?.length) {
       accountingStore.hydrateSuppliers(
         suppliers.map((s: any) => {
@@ -187,8 +333,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["suppliers"] = suppliers.length;
     }
-
-    const { data: periods } = await db().from("accounting_periods").select("*");
     if (periods?.length) {
       accountingStore.hydratePeriods(
         periods.map((p: any) => ({
@@ -200,28 +344,22 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["periods"] = periods.length;
     }
-
-    const { data: company } = await db().from("company_settings").select("*").limit(1).maybeSingle();
-    if (company) {
+    if (companyRow) {
       accountingStore.hydrateCompany({
-        poRequireTwo: Boolean(company.po_require_two),
+        poRequireTwo: Boolean(companyRow.po_require_two),
         fnbAccount: {
-          accountName: company.fnb_account_name ?? accountingStore.fnbAccount.accountName,
-          accountNumber: company.fnb_account_number ?? accountingStore.fnbAccount.accountNumber,
+          accountName: companyRow.fnb_account_name ?? accountingStore.fnbAccount.accountName,
+          accountNumber: companyRow.fnb_account_number ?? accountingStore.fnbAccount.accountNumber,
           branchCode: accountingStore.fnbAccount.branchCode,
         },
       });
       adminStore.hydrateBranding({
-        companyName: company.company_name ?? adminStore.branding.companyName,
-        vatNumber: company.vat_number ?? adminStore.branding.vatNumber,
-        logoPath: company.logo_path,
+        companyName: companyRow.company_name ?? adminStore.branding.companyName,
+        vatNumber: companyRow.vat_number ?? adminStore.branding.vatNumber,
+        logoPath: companyRow.logo_path,
       });
       loaded["company"] = 1;
     }
-
-    const { data: profiles } = await db()
-      .from("profiles")
-      .select("id, full_name, email, phone, role, status, site_id, sites(code)");
     if (profiles?.length) {
       adminStore.hydrateUsers(
         profiles.map((p: any) => ({
@@ -239,10 +377,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["profiles"] = profiles.length;
     }
-
-    const { data: batches } = await db()
-      .from("stock_batches")
-      .select("id, site_id, product_id, batch_code, expiry_date, qty_on_hand, unit_cost, version");
     if (batches?.length) {
       warehouseStore.hydrateBatches(
         batches
@@ -264,12 +398,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["batches"] = batches.length;
     }
-
-    const { data: receiving } = await db()
-      .from("receiving_sessions")
-      .select("id, site_id, number, supplier_name, status, delivery_note_path, receiving_lines(*)")
-      .order("created_at", { ascending: false })
-      .limit(100);
     if (receiving?.length) {
       warehouseStore.hydrateReceiving(
         receiving
@@ -298,14 +426,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["receiving"] = receiving.length;
     }
-
-    const { data: orders } = await db()
-      .from("school_orders")
-      .select(
-        "id, site_id, school_id, number, period_start, period_end, feeding_days, learner_count, status, short_reason, pod_path, schools(name), school_order_lines(*)",
-      )
-      .order("created_at", { ascending: false })
-      .limit(200);
     if (orders?.length) {
       warehouseStore.hydrateOrders(
         orders
@@ -324,6 +444,7 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
               learnerCount: Number(o.learner_count) || 0,
               status: o.status,
               shortReason: o.short_reason,
+              shortRequestedBy: null,
               deliveryNoteHtml: null,
               podPath: o.pod_path,
               audit: [],
@@ -341,12 +462,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["orders"] = orders.length;
     }
-
-    const { data: takes } = await db()
-      .from("stock_takes")
-      .select("id, site_id, number, take_type, status, stock_take_lines(*)")
-      .order("created_at", { ascending: false })
-      .limit(50);
     if (takes?.length) {
       warehouseStore.hydrateStockTakes(
         takes
@@ -359,6 +474,7 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
               number: t.number,
               takeType: t.take_type,
               status: t.status,
+              countedBy: t.created_by ?? null,
               lines: (t.stock_take_lines ?? []).map((l: any) => ({
                 id: l.id,
                 productId: l.product_id,
@@ -372,12 +488,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["stockTakes"] = takes.length;
     }
-
-    const { data: pos } = await db()
-      .from("purchase_orders")
-      .select("id, site_id, number, supplier_id, status, require_two, approver_1_id, approver_2_id, created_by, purchase_order_lines(*)")
-      .order("created_at", { ascending: false })
-      .limit(100);
     if (pos?.length) {
       accountingStore.hydratePurchaseOrders(
         pos
@@ -407,12 +517,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["purchaseOrders"] = pos.length;
     }
-
-    const { data: invoices } = await db()
-      .from("supplier_invoices")
-      .select("*, supplier_invoice_lines(*)")
-      .order("created_at", { ascending: false })
-      .limit(100);
     if (invoices?.length) {
       accountingStore.hydrateInvoices(
         invoices
@@ -452,8 +556,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["invoices"] = invoices.length;
     }
-
-    const { data: expenses } = await db().from("expenses").select("*").order("created_at", { ascending: false }).limit(200);
     if (expenses?.length) {
       accountingStore.hydrateExpenses(
         expenses
@@ -477,14 +579,13 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
               status: e.status,
               periodYear: e.period_year ?? 2026,
               periodMonth: e.period_month ?? 1,
+              createdBy: e.created_by ?? null,
             };
           })
           .filter(Boolean) as any,
       );
       loaded["expenses"] = expenses.length;
     }
-
-    const { data: doeClaims } = await db().from("doe_claims").select("*").order("created_at", { ascending: false }).limit(200);
     if (doeClaims?.length) {
       const schoolNameById = new Map(warehouseStore.schools.map((s) => [s.id, s.name]));
       accountingStore.hydrateDoeClaims(
@@ -517,12 +618,6 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["doeClaims"] = doeClaims.length;
     }
-
-    const { data: journals } = await db()
-      .from("journal_entries")
-      .select("*, journal_lines(*)")
-      .order("created_at", { ascending: false })
-      .limit(100);
     if (journals?.length) {
       accountingStore.hydrateJournals(
         journals.map((j: any) => ({
@@ -542,8 +637,86 @@ async function runHydrate(session: DepotSession): Promise<HydrateResult> {
       );
       loaded["journals"] = journals.length;
     }
+    if (paymentRuns?.length) {
+      accountingStore.hydratePaymentRuns(
+        paymentRuns.map((r: any) => ({
+          id: r.id,
+          number: r.number,
+          status: r.status,
+          ownerApproverId: r.owner_approver_id,
+          financeApproverId: r.finance_approver_id,
+          invoiceIds: (r.payment_run_lines ?? []).map((l: any) => l.invoice_id as string),
+          attachmentPath: r.attachment_path,
+          fnbExport: r.fnb_export_path,
+          remittanceBlockedReason: r.remittance_blocked_reason,
+        })),
+      );
+      loaded["paymentRuns"] = paymentRuns.length;
+    }
+    if (bankLines?.length) {
+      accountingStore.hydrateBankLines(
+        bankLines.map((l: any) => ({
+          id: l.id,
+          txnDate: l.txn_date,
+          description: l.description ?? "",
+          amount: Number(l.amount) || 0,
+          reference: l.reference ?? "",
+          status: l.status,
+          suggestedPaymentRunId: l.matched_payment_run_id,
+        })),
+      );
+      loaded["bankLines"] = bankLines.length;
+    }
+    if (movements?.length) {
+      const profileName = new Map(adminStore.users.map((u) => [u.id, u.name]));
+      warehouseStore.hydrateMovements(
+        movements
+          .map((m: any) => {
+            const site = siteById.get(m.site_id);
+            if (!site) return null;
+            return {
+              id: m.id,
+              site,
+              type: m.type,
+              reference: m.reference ?? "",
+              at: m.created_at,
+              who: profileName.get(m.actor_id) ?? "Staff",
+              lines: (m.stock_movement_lines ?? []).map((l: any) => ({
+                productId: l.product_id,
+                qty: Number(l.qty) || 0,
+                batchId: l.batch_id,
+              })),
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["movements"] = movements.length;
+    }
+    if (claims?.length) {
+      warehouseStore.hydrateClaims(
+        claims
+          .map((c: any) => {
+            const site = siteById.get(c.site_id);
+            if (!site) return null;
+            return {
+              claimableType: c.claimable_type,
+              claimableId: c.claimable_id,
+              site,
+              claimedBy: c.claimed_by,
+              claimedByName: c.profiles?.full_name ?? "Staff",
+              sessionId: c.session_id,
+              claimedAt: c.claimed_at,
+              lastActivityAt: c.last_activity_at,
+              status: c.status,
+            };
+          })
+          .filter(Boolean) as any,
+      );
+      loaded["claims"] = claims.length;
+    }
   } catch (error) {
     console.warn("[depot-live] hydrate failed; keeping demo seed data", error);
+    syncStatusStore.reportHydrateFailure(error);
     return { ok: false as const, mode: "live" as const, loaded, error };
   }
 

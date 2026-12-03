@@ -11,6 +11,7 @@ import {
   countFeedingDays,
   deliveryDaysToWeekdays,
   expiryWarning,
+  isBatchExpired,
   isClaimStale,
   isDuplicateScan,
   roundUpToPackSize,
@@ -42,12 +43,44 @@ describe("depot warehouse rules", () => {
         { id: "b1", qtyOnHand: 5, expiryDate: "2026-06-01" },
       ],
       7,
+      { today: "2026-03-01" },
     );
     expect(result.picks).toEqual([
       { batchId: "b1", qty: 5 },
       { batchId: "b2", qty: 2 },
     ]);
     expect(result.shortfall).toBe(0);
+  });
+
+  it("skips expired batches from FIFO by default", () => {
+    expect(isBatchExpired("2020-01-01", "2026-03-01")).toBe(true);
+    expect(isBatchExpired(null, "2026-03-01")).toBe(false);
+    const result = suggestFifoBatch(
+      [
+        { id: "expired", qtyOnHand: 20, expiryDate: "2025-01-01" },
+        { id: "good", qtyOnHand: 5, expiryDate: "2026-09-01" },
+      ],
+      5,
+      { today: "2026-03-01" },
+    );
+    expect(result.picks).toEqual([{ batchId: "good", qty: 5 }]);
+    expect(result.shortfall).toBe(0);
+  });
+
+  it("reports shortfall when only expired stock remains", () => {
+    const result = suggestFifoBatch(
+      [{ id: "expired", qtyOnHand: 20, expiryDate: "2025-01-01" }],
+      5,
+      { today: "2026-03-01" },
+    );
+    expect(result.picks).toEqual([]);
+    expect(result.shortfall).toBe(5);
+    const withExpired = suggestFifoBatch(
+      [{ id: "expired", qtyOnHand: 20, expiryDate: "2025-01-01" }],
+      5,
+      { today: "2026-03-01", includeExpired: true },
+    );
+    expect(withExpired.picks).toEqual([{ batchId: "expired", qty: 5 }]);
   });
 
   it("ignores duplicate scans within 1s and same scan id", () => {
@@ -204,7 +237,7 @@ describe("depot warehouse store integration", () => {
   });
 
   it("supports supervisor qty change with reason and school disable", () => {
-    const orders = warehouseStore.generateSchoolOrders(elClerk, "EL", "2026-03-02", "2026-03-06");
+    const orders = warehouseStore.generateSchoolOrders(elClerk, "EL", "2026-03-09", "2026-03-13");
     const order = orders[0];
     expect(order).toBeDefined();
     if (!order) throw new Error("expected order");

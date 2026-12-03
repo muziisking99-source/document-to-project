@@ -195,6 +195,9 @@ class DepotAdminStore {
   /** Explicitly no update/delete — used by tests. */
   readonly auditMutable = !auditIsImmutable();
   private listeners = new Set<() => void>();
+  private version = 0;
+
+  getVersion = () => this.version;
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -202,6 +205,7 @@ class DepotAdminStore {
   };
 
   private emit() {
+    this.version += 1;
     this.listeners.forEach((fn) => fn());
   }
 

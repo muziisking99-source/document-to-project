@@ -18,14 +18,17 @@ import {
 import { depotId } from "@/lib/depot-live/ids";
 import {
   persistAuditLog,
+  persistBarcodeMapping,
   persistMovement,
   persistReceivingSession,
   persistSchoolOrder,
   persistSchoolUpsert,
   persistStockBatch,
   persistStockTake,
+  persistUnmappedBarcode,
   persistWorkClaim,
   persistProduct,
+  resolveUnmappedBarcode,
 } from "@/lib/depot-live/persist";
 
 export type ProductRecord = {
@@ -95,6 +98,7 @@ export type SchoolOrder = {
   status: "draft" | "ready" | "picking" | "short_pending" | "dispatched";
   lines: OrderLine[];
   shortReason: string | null;
+  shortRequestedBy: string | null;
   deliveryNoteHtml: string | null;
   podPath: string | null;
   audit: { at: string; action: string; who: string }[];
@@ -132,6 +136,7 @@ export type StockTake = {
   number: string;
   takeType: "cycle" | "month_end";
   status: "open" | "counting" | "variance_pending" | "posted";
+  countedBy: string | null;
   lines: {
     id: string;
     productId: string;
@@ -217,7 +222,7 @@ function createSeedBatches(products: ProductRecord[]): BatchRecord[] {
         site,
         productId: product.id,
         batchCode: `${site}-${product.sku}-A`,
-        expiryDate: "2026-06-30",
+        expiryDate: "2027-06-30",
         qtyOnHand: site === "EL" ? 80 : 60,
         unitCost: 42,
         version: 1,
@@ -227,7 +232,7 @@ function createSeedBatches(products: ProductRecord[]): BatchRecord[] {
         site,
         productId: product.id,
         batchCode: `${site}-${product.sku}-B`,
-        expiryDate: "2026-09-30",
+        expiryDate: "2027-09-30",
         qtyOnHand: site === "EL" ? 40 : 30,
         unitCost: 44,
         version: 1,
@@ -264,6 +269,9 @@ class DepotWarehouseStore {
   );
   private lastScan: { scanId: string; barcode: string; at: number } | null = null;
   private listeners = new Set<() => void>();
+  private version = 0;
+
+  getVersion = () => this.version;
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -271,6 +279,7 @@ class DepotWarehouseStore {
   };
 
   private emit() {
+    this.version += 1;
     this.listeners.forEach((fn) => fn());
   }
 
@@ -688,13 +697,15 @@ class DepotWarehouseStore {
     // Treat rapid re-entry of same barcode as double-read using wall clock after first accepted.
     const productId = this.barcodeMap.get(barcode);
     if (!productId) {
-      this.unmapped.unshift({
+      const unmapped = {
         id: uid("unmap"),
         code: barcode,
         site: session.site,
         scannedAt: nowIso(),
-        receipt: session.number,
-      });
+        receipt: session.id,
+      };
+      this.unmapped.unshift(unmapped);
+      void persistUnmappedBarcode({ ...unmapped, scannedBy: actor.id });
       this.lastScan = { scanId, barcode, at: Date.now() };
       this.emit();
       return { ignored: false as const, unknown: true as const };
@@ -720,6 +731,7 @@ class DepotWarehouseStore {
     session.status = "in_progress";
     this.refreshClaimActivity("receiving", sessionId);
     this.lastScan = { scanId, barcode, at: Date.now() };
+    void persistReceivingSession({ ...session, createdBy: actor.id });
     this.emit();
     return { ignored: false as const, unknown: false as const, productId };
   }
@@ -735,6 +747,86 @@ class DepotWarehouseStore {
     });
     if (!dup) this.lastScan = { scanId, barcode, at: Date.now() };
     return dup;
+  }
+
+  /** Add a product line without a barcode scan (multi-item deliveries from a DN). */
+  addReceivingLine(
+    actor: Actor,
+    sessionId: string,
+    input: { productId: string; qty: number; expiryDate: string; barcode?: string | null },
+  ) {
+    const session = this.receiving.find((r) => r.id === sessionId);
+    if (!session) throw new Error("Receiving session not found");
+    this.ensureSite(actor, session.site);
+    this.requireClaim(actor, "receiving", sessionId);
+    if (session.status === "posted") throw new Error("This GRN is already posted.");
+    if (!this.products.some((p) => p.id === input.productId)) throw new Error("Product not found");
+    if (!(input.qty > 0)) throw new Error("Quantity must be greater than zero.");
+    if (!input.expiryDate) throw new Error("Expiry date is required.");
+
+    const existing = session.lines.find(
+      (l) => l.productId === input.productId && l.expiryDate === input.expiryDate,
+    );
+    if (existing) {
+      existing.qty += input.qty;
+    } else {
+      session.lines.push({
+        id: uid("rline"),
+        productId: input.productId,
+        barcode: input.barcode ?? null,
+        batchCode: `${session.site}-${input.expiryDate}`,
+        expiryDate: input.expiryDate,
+        qty: input.qty,
+        scanIds: [],
+      });
+    }
+    session.status = "in_progress";
+    this.refreshClaimActivity("receiving", sessionId);
+    void persistReceivingSession({ ...session, createdBy: actor.id });
+    this.emit();
+    return session;
+  }
+
+  updateReceivingLine(
+    actor: Actor,
+    sessionId: string,
+    lineId: string,
+    patch: { qty?: number; expiryDate?: string },
+  ) {
+    const session = this.receiving.find((r) => r.id === sessionId);
+    if (!session) throw new Error("Receiving session not found");
+    this.ensureSite(actor, session.site);
+    this.requireClaim(actor, "receiving", sessionId);
+    if (session.status === "posted") throw new Error("This GRN is already posted.");
+    const line = session.lines.find((l) => l.id === lineId);
+    if (!line) throw new Error("Line not found");
+    if (typeof patch.qty === "number") {
+      if (patch.qty <= 0) throw new Error("Quantity must be greater than zero.");
+      line.qty = patch.qty;
+    }
+    if (typeof patch.expiryDate === "string") {
+      if (!patch.expiryDate) throw new Error("Expiry date is required.");
+      line.expiryDate = patch.expiryDate;
+      line.batchCode = `${session.site}-${patch.expiryDate}`;
+    }
+    this.refreshClaimActivity("receiving", sessionId);
+    void persistReceivingSession({ ...session, createdBy: actor.id });
+    this.emit();
+    return line;
+  }
+
+  removeReceivingLine(actor: Actor, sessionId: string, lineId: string) {
+    const session = this.receiving.find((r) => r.id === sessionId);
+    if (!session) throw new Error("Receiving session not found");
+    this.ensureSite(actor, session.site);
+    this.requireClaim(actor, "receiving", sessionId);
+    if (session.status === "posted") throw new Error("This GRN is already posted.");
+    const before = session.lines.length;
+    session.lines = session.lines.filter((l) => l.id !== lineId);
+    if (session.lines.length === before) throw new Error("Line not found");
+    this.refreshClaimActivity("receiving", sessionId);
+    void persistReceivingSession({ ...session, createdBy: actor.id });
+    this.emit();
   }
 
   postReceiving(actor: Actor, sessionId: string) {
@@ -823,6 +915,14 @@ class DepotWarehouseStore {
     const schools = this.schools.filter((s) => s.site === site && s.status === "active");
     const created: SchoolOrder[] = [];
     for (const school of schools) {
+      const already = this.orders.some(
+        (o) =>
+          o.schoolId === school.id &&
+          o.periodStart === periodStart &&
+          o.periodEnd === periodEnd &&
+          o.status !== "dispatched",
+      );
+      if (already) continue;
       const feedingDays = countFeedingDays({
         periodStart,
         periodEnd,
@@ -864,6 +964,7 @@ class DepotWarehouseStore {
         status: "ready",
         lines,
         shortReason: null,
+        shortRequestedBy: null,
         deliveryNoteHtml: null,
         podPath: null,
         audit: [{ at: nowIso(), action: "Generated order", who: actor.name }],
@@ -899,6 +1000,7 @@ class DepotWarehouseStore {
       oldValues: { qtyOrdered: oldQty },
       newValues: { qtyOrdered: qty, reason, orderId },
     });
+    void persistSchoolOrder(order);
     this.emit();
   }
 
@@ -934,8 +1036,31 @@ class DepotWarehouseStore {
     order.status = "picking";
     this.refreshClaimActivity("picking", orderId);
     this.lastScan = { scanId, barcode, at: Date.now() };
+    void persistSchoolOrder(order);
     this.emit();
     return { ignored: false as const, wrongItem: false as const, line };
+  }
+
+  /** Confirm packs for a pick-list line after the product is identified (scan or select). */
+  addPickQty(actor: Actor, orderId: string, lineId: string, qty: number) {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new Error("Order not found");
+    this.ensureSite(actor, order.site);
+    this.requireClaim(actor, "picking", orderId);
+    if (order.status !== "ready" && order.status !== "picking") throw new Error("Order is not pickable.");
+    const line = order.lines.find((l) => l.id === lineId);
+    if (!line) throw new Error("Line not found");
+    const n = Math.floor(Number(qty));
+    if (!Number.isFinite(n) || n <= 0) throw new Error("Enter a pack count greater than zero.");
+    const remaining = line.qtyOrdered - line.qtyPicked;
+    if (remaining <= 0) throw new Error("Quantity already complete for this item");
+    const add = Math.min(n, remaining);
+    line.qtyPicked += add;
+    order.status = "picking";
+    this.refreshClaimActivity("picking", orderId);
+    void persistSchoolOrder(order);
+    this.emit();
+    return { line, added: add };
   }
 
   requestShortPick(actor: Actor, orderId: string, reason: string) {
@@ -943,20 +1068,32 @@ class DepotWarehouseStore {
     const order = this.orders.find((o) => o.id === orderId);
     if (!order) throw new Error("Order not found");
     this.ensureSite(actor, order.site);
+    this.requireClaim(actor, "picking", orderId);
     order.shortReason = reason.trim();
+    order.shortRequestedBy = actor.id;
     order.status = "short_pending";
     order.audit.push({ at: nowIso(), action: `Short pick requested: ${reason}`, who: actor.name });
+    void persistSchoolOrder(order);
     void import("@/lib/depot-comms/store").then(({ commsStore }) => {
-      for (const user of ["user-004", "user-002"]) {
-        commsStore.pushInbox({
-          userId: user,
-          kind: "approval",
-          title: `Short pick approval · ${order.number}`,
-          body: order.shortReason ?? reason,
-          deepLink: "/picking",
-          site: order.site,
-        });
-      }
+      void import("@/lib/depot-admin/store").then(({ adminStore }) => {
+        const recipients = adminStore.users.filter(
+          (u) =>
+            u.status === "active" &&
+            (u.role === "supervisor" || u.role === "site_admin" || u.role === "owner") &&
+            (u.site === null || u.site === order.site),
+        );
+        for (const user of recipients) {
+          if (user.id === actor.id) continue;
+          commsStore.pushInbox({
+            userId: user.id,
+            kind: "approval",
+            title: `Short pick approval · ${order.number}`,
+            body: order.shortReason ?? reason,
+            deepLink: `/picking?focus=${order.id}`,
+            site: order.site,
+          });
+        }
+      });
     });
     this.emit();
   }
@@ -967,6 +1104,9 @@ class DepotWarehouseStore {
     if (!order) throw new Error("Order not found");
     this.ensureSite(actor, order.site);
     if (order.status !== "short_pending") throw new Error("No short pick waiting.");
+    if (order.shortRequestedBy && order.shortRequestedBy === actor.id) {
+      throw new Error("You cannot approve a short pick you requested.");
+    }
     const backLines = buildBackOrderLines(order.lines);
     if (backLines.length) {
       this.backOrders.unshift({
@@ -995,13 +1135,21 @@ class DepotWarehouseStore {
     }
 
     const deductions: { batchId: string; qty: number }[] = [];
+    const today = new Date().toISOString().slice(0, 10);
     for (const line of order.lines) {
       if (line.qtyPicked <= 0) continue;
-      const fifo = suggestFifoBatch(
-        this.batches.filter((b) => b.site === order.site && b.productId === line.productId),
-        line.qtyPicked,
-      );
-      if (fifo.shortfall > 0) throw new Error("Not enough batch stock to dispatch.");
+      const siteBatches = this.batches.filter((b) => b.site === order.site && b.productId === line.productId);
+      const fifo = suggestFifoBatch(siteBatches, line.qtyPicked, { today });
+      if (fifo.shortfall > 0) {
+        const withExpired = suggestFifoBatch(siteBatches, line.qtyPicked, { today, includeExpired: true });
+        if (withExpired.shortfall === 0 && withExpired.picks.some((p) => {
+          const batch = siteBatches.find((b) => b.id === p.batchId);
+          return batch?.expiryDate != null && batch.expiryDate < today;
+        })) {
+          throw new Error("Cannot dispatch expired stock. Quarantine or adjust batches first.");
+        }
+        throw new Error("Not enough batch stock to dispatch.");
+      }
       deductions.push(...fifo.picks);
     }
 
@@ -1099,6 +1247,13 @@ class DepotWarehouseStore {
       oldValues: null,
       newValues: { productId },
     });
+    void persistBarcodeMapping({
+      barcode: row.code,
+      productId,
+      site: row.site,
+      createdBy: actor.id,
+    });
+    void resolveUnmappedBarcode({ id: unmappedId, productId });
     this.emit();
   }
 
@@ -1244,6 +1399,48 @@ class DepotWarehouseStore {
     return { added, errors };
   }
 
+  /** Supervisor+ qty correction or write-off with mandatory reason (§3.3 / §17). */
+  adjustBatch(actor: Actor, batchId: string, newQty: number, reason: string) {
+    if (!canApproveShortPick(actor.role)) {
+      throw new Error("Only supervisors can adjust or write off stock.");
+    }
+    if (!reason.trim()) throw new Error("A reason is required for stock adjustments.");
+    const qty = Math.floor(Number(newQty));
+    if (!Number.isFinite(qty) || qty < 0) throw new Error("On-hand quantity cannot be negative.");
+    const batch = this.batches.find((b) => b.id === batchId);
+    if (!batch) throw new Error("Batch not found");
+    this.ensureSite(actor, batch.site);
+    if (qty === batch.qtyOnHand) throw new Error("Quantity is unchanged.");
+    const oldQty = batch.qtyOnHand;
+    const variance = qty - oldQty;
+    batch.qtyOnHand = qty;
+    batch.version += 1;
+    const movement: Movement = {
+      id: uid("mv"),
+      site: batch.site,
+      type: "ADJUST",
+      reference: `ADJ-${batch.batchCode}`,
+      at: nowIso(),
+      who: actor.name,
+      lines: [{ productId: batch.productId, qty: variance, batchId: batch.id }],
+    };
+    this.movements.unshift(movement);
+    this.appendAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "stock_adjust",
+      recordType: "stock_batch",
+      recordId: batch.id,
+      site: batch.site,
+      oldValues: { qtyOnHand: oldQty },
+      newValues: { qtyOnHand: qty, reason: reason.trim(), variance },
+    });
+    void persistStockBatch(batch);
+    void persistMovement({ ...movement, whoId: actor.id });
+    this.emit();
+    return { batch, variance, movement };
+  }
+
   startStockTake(actor: Actor, site: SiteCode, takeType: "cycle" | "month_end") {
     this.ensureSite(actor, site);
     const n = this.stockTakes.filter((t) => t.site === site).length + 1;
@@ -1258,6 +1455,7 @@ class DepotWarehouseStore {
       number: `ST-${site}-${String(n).padStart(4, "0")}`,
       takeType,
       status: "counting",
+      countedBy: actor.id,
       lines: chosen.map((b) => ({
         id: uid("stl"),
         productId: b.productId,
@@ -1272,7 +1470,7 @@ class DepotWarehouseStore {
     return take;
   }
 
-  setStockTakeCount(actor: Actor, takeId: string, lineId: string, counted: number) {
+  setStockTakeCount(actor: Actor, takeId: string, lineId: string, counted: number | null) {
     const take = this.stockTakes.find((t) => t.id === takeId);
     if (!take) throw new Error("Stock-take not found");
     this.ensureSite(actor, take.site);
@@ -1281,6 +1479,7 @@ class DepotWarehouseStore {
     if (!line) throw new Error("Line not found");
     line.countedQty = counted;
     this.refreshClaimActivity("stock_take", takeId);
+    void persistStockTake({ ...take, createdBy: actor.id });
     this.emit();
   }
 
@@ -1288,7 +1487,12 @@ class DepotWarehouseStore {
     const take = this.stockTakes.find((t) => t.id === takeId);
     if (!take) throw new Error("Stock-take not found");
     this.ensureSite(actor, take.site);
+    this.requireClaim(actor, "stock_take", takeId);
+    if (take.lines.some((l) => l.countedQty === null)) {
+      throw new Error("Count every line before submitting variances.");
+    }
     take.status = "variance_pending";
+    take.countedBy = actor.id;
     void persistStockTake({ ...take, createdBy: actor.id });
     this.emit();
   }
@@ -1298,6 +1502,12 @@ class DepotWarehouseStore {
     const take = this.stockTakes.find((t) => t.id === takeId);
     if (!take) throw new Error("Stock-take not found");
     this.ensureSite(actor, take.site);
+    if (take.status !== "variance_pending") {
+      throw new Error("Submit variances for approval before posting.");
+    }
+    if (take.countedBy && take.countedBy === actor.id) {
+      throw new Error("You cannot approve a stock-take you counted.");
+    }
     for (const line of take.lines) {
       if (line.countedQty === null || !line.batchId) continue;
       const batch = this.batches.find((b) => b.id === line.batchId);

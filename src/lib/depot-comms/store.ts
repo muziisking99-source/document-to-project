@@ -7,6 +7,7 @@ import {
   requireReasonNote,
   type CommentRecordType,
 } from "@/lib/depot-comms/rules";
+import { depotId } from "@/lib/depot-live/ids";
 import { persistAuditLog, persistComment, persistInboxItem } from "@/lib/depot-live/persist";
 
 export type RecordComment = {
@@ -56,7 +57,7 @@ export type InboxPrefs = {
 type Actor = { id: string; name: string; role: DepotRole; siteCode: SiteCode | null };
 
 function uid(prefix: string) {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  return depotId(prefix);
 }
 
 function nowIso() {
@@ -73,6 +74,9 @@ class DepotCommsStore {
   handovers: HandoverNote[] = [];
   prefsByUser = new Map<string, InboxPrefs>();
   private listeners = new Set<() => void>();
+  private version = 0;
+
+  getVersion = () => this.version;
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -80,6 +84,7 @@ class DepotCommsStore {
   };
 
   private emit() {
+    this.version += 1;
     this.listeners.forEach((fn) => fn());
   }
 
@@ -96,19 +101,33 @@ class DepotCommsStore {
   }
 
   prefsFor(userId: string): InboxPrefs {
-    return (
-      this.prefsByUser.get(userId) ?? {
-        mentions: true,
-        approvals: true,
-        alerts: true,
-        announcements: true,
+    if (this.prefsByUser.has(userId)) return this.prefsByUser.get(userId)!;
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(`depot.inbox.prefs.${userId}`);
+        if (raw) {
+          const parsed = JSON.parse(raw) as InboxPrefs;
+          this.prefsByUser.set(userId, parsed);
+          return parsed;
+        }
+      } catch {
+        /* ignore */
       }
-    );
+    }
+    return {
+      mentions: true,
+      approvals: true,
+      alerts: true,
+      announcements: true,
+    };
   }
 
   setPrefs(actor: Actor, patch: Partial<InboxPrefs>) {
     const next = { ...this.prefsFor(actor.id), ...patch };
     this.prefsByUser.set(actor.id, next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(`depot.inbox.prefs.${actor.id}`, JSON.stringify(next));
+    }
     this.emit();
   }
 
@@ -155,20 +174,24 @@ class DepotCommsStore {
     });
 
     const link = deepLinkFor(input.recordType, input.recordId);
-    for (const handle of mentionHandles) {
-      const user = DEMO_USERS.find((u) => handleFor(u.name) === handle && u.status === "active");
-      if (!user || user.id === actor.id) continue;
-      if (!this.prefsFor(user.id).mentions) continue;
-      if (!canViewRecordSite({ role: user.role, actorSite: user.site, recordSite: input.site })) continue;
-      this.pushInbox({
-        userId: user.id,
-        kind: "mention",
-        title: `${actor.name} mentioned you`,
-        body: comment.body,
-        deepLink: link,
-        site: input.site,
-      });
-    }
+    void import("@/lib/depot-admin/store").then(({ adminStore }) => {
+      const directory = adminStore.users.length ? adminStore.users : DEMO_USERS;
+      for (const handle of mentionHandles) {
+        const user = directory.find((u) => handleFor(u.name) === handle && u.status === "active");
+        if (!user || user.id === actor.id) continue;
+        if (!this.prefsFor(user.id).mentions) continue;
+        if (!canViewRecordSite({ role: user.role, actorSite: user.site, recordSite: input.site })) continue;
+        this.pushInbox({
+          userId: user.id,
+          kind: "mention",
+          title: `${actor.name} mentioned you`,
+          body: comment.body,
+          deepLink: link,
+          site: input.site,
+        });
+      }
+      this.emit();
+    });
     this.emit();
     return comment;
   }

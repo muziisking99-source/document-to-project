@@ -1,8 +1,14 @@
 import { supabase } from "@/integrations/supabase/client";
 import { isDepotLive } from "@/lib/depot-live/mode";
+import { syncStatusStore } from "@/lib/depot-live/sync-status";
 import type { SiteCode } from "@/lib/depot-demo-data";
 
 const db = () => supabase as any;
+
+function reportPersistError(area: string, error: unknown) {
+  console.warn(`[depot-live] ${area} persist failed`, error);
+  syncStatusStore.reportPersistFailure(area, error);
+}
 
 const siteIdCache = new Map<SiteCode, string>();
 
@@ -46,7 +52,7 @@ export async function persistAuditLog(entry: {
       new_values: entry.newValues,
     });
   } catch (error) {
-    console.warn("[depot-live] audit persist failed", error);
+    reportPersistError('audit', error);
   }
 }
 
@@ -80,10 +86,10 @@ export async function persistSchoolUpsert(school: {
       contact_name: school.contactName ?? "School contact",
       contact_phone: school.contactPhone ?? "0000000000",
     };
-    if (canPersistId(school.id)) row.id = school.id;
+    if (canPersistId(school.id)) row["id"] = school.id;
     await db().from("schools").upsert(row, { onConflict: "emis" });
   } catch (error) {
-    console.warn("[depot-live] school persist failed", error);
+    reportPersistError('school', error);
   }
 }
 
@@ -109,7 +115,7 @@ export async function persistComment(row: {
       parent_id: row.parentId && canPersistId(row.parentId) ? row.parentId : null,
     });
   } catch (error) {
-    console.warn("[depot-live] comment persist failed", error);
+    reportPersistError('comment', error);
   }
 }
 
@@ -136,7 +142,7 @@ export async function persistInboxItem(row: {
       read_at: null,
     });
   } catch (error) {
-    console.warn("[depot-live] inbox persist failed", error);
+    reportPersistError('inbox', error);
   }
 }
 
@@ -189,7 +195,7 @@ export async function persistReceivingSession(session: {
       );
     }
   } catch (error) {
-    console.warn("[depot-live] receiving persist failed", error);
+    reportPersistError('receiving', error);
   }
 }
 
@@ -219,7 +225,7 @@ export async function persistStockBatch(batch: {
       updated_at: new Date().toISOString(),
     });
   } catch (error) {
-    console.warn("[depot-live] batch persist failed", error);
+    reportPersistError('batch', error);
   }
 }
 
@@ -254,7 +260,7 @@ export async function persistMovement(movement: {
       });
     }
   } catch (error) {
-    console.warn("[depot-live] movement persist failed", error);
+    reportPersistError('movement', error);
   }
 }
 
@@ -318,7 +324,7 @@ export async function persistSchoolOrder(order: {
       );
     }
   } catch (error) {
-    console.warn("[depot-live] school order persist failed", error);
+    reportPersistError('school order', error);
   }
 }
 
@@ -366,7 +372,7 @@ export async function persistStockTake(take: {
       );
     }
   } catch (error) {
-    console.warn("[depot-live] stock-take persist failed", error);
+    reportPersistError('stock-take', error);
   }
 }
 
@@ -414,7 +420,7 @@ export async function persistWorkClaim(claim: {
       { onConflict: "claimable_type,claimable_id,status" },
     );
   } catch (error) {
-    console.warn("[depot-live] claim persist failed", error);
+    reportPersistError('claim', error);
   }
 }
 
@@ -455,7 +461,7 @@ export async function persistPurchaseOrder(po: {
       });
     }
   } catch (error) {
-    console.warn("[depot-live] PO persist failed", error);
+    reportPersistError('PO', error);
   }
 }
 
@@ -522,7 +528,7 @@ export async function persistSupplierInvoice(invoice: {
       });
     }
   } catch (error) {
-    console.warn("[depot-live] invoice persist failed", error);
+    reportPersistError('invoice', error);
   }
 }
 
@@ -533,6 +539,8 @@ export async function persistPaymentRun(run: {
   ownerApproverId: string | null;
   financeApproverId: string | null;
   invoiceIds: string[];
+  /** Invoice id → amount. Required for live persist (DB rejects amount <= 0). */
+  lineAmounts?: Record<string, number>;
   attachmentPath: string | null;
   fnbExport: string | null;
   remittanceBlockedReason: string | null;
@@ -552,17 +560,154 @@ export async function persistPaymentRun(run: {
     });
     for (const invoiceId of run.invoiceIds) {
       if (!canPersistId(invoiceId)) continue;
+      const amount = run.lineAmounts?.[invoiceId] ?? 0;
+      if (amount <= 0) continue;
       await db().from("payment_run_lines").upsert(
         {
           payment_run_id: run.id,
           invoice_id: invoiceId,
-          amount: 0,
+          amount,
         },
         { onConflict: "payment_run_id,invoice_id" },
       );
     }
   } catch (error) {
-    console.warn("[depot-live] payment run persist failed", error);
+    reportPersistError('payment run', error);
+  }
+}
+
+export async function persistBankStatement(params: {
+  id: string;
+  filename: string;
+  importedBy?: string;
+  lines: {
+    id: string;
+    txnDate: string;
+    description: string;
+    amount: number;
+    reference: string;
+    status: string;
+    suggestedPaymentRunId: string | null;
+  }[];
+}) {
+  if (!isDepotLive() || !canPersistId(params.id)) return;
+  try {
+    await db().from("bank_statements").upsert({
+      id: params.id,
+      filename: params.filename,
+      row_count: params.lines.length,
+      imported_by: params.importedBy && isUuid(params.importedBy) ? params.importedBy : null,
+      imported_at: new Date().toISOString(),
+    });
+    for (const line of params.lines) {
+      if (!canPersistId(line.id)) continue;
+      await db().from("bank_statement_lines").upsert({
+        id: line.id,
+        statement_id: params.id,
+        txn_date: line.txnDate,
+        description: line.description,
+        amount: line.amount,
+        reference: line.reference || null,
+        status: line.status,
+        matched_payment_run_id:
+          line.suggestedPaymentRunId && canPersistId(line.suggestedPaymentRunId)
+            ? line.suggestedPaymentRunId
+            : null,
+      });
+    }
+  } catch (error) {
+    reportPersistError('bank statement', error);
+  }
+}
+
+export async function persistBankLineMatch(line: {
+  id: string;
+  status: string;
+  suggestedPaymentRunId: string | null;
+  confirmedBy?: string;
+}) {
+  if (!isDepotLive() || !canPersistId(line.id)) return;
+  try {
+    await db()
+      .from("bank_statement_lines")
+      .update({
+        status: line.status,
+        matched_payment_run_id:
+          line.suggestedPaymentRunId && canPersistId(line.suggestedPaymentRunId)
+            ? line.suggestedPaymentRunId
+            : null,
+        confirmed_by: line.confirmedBy && isUuid(line.confirmedBy) ? line.confirmedBy : null,
+        confirmed_at: line.status === "confirmed" ? new Date().toISOString() : null,
+      })
+      .eq("id", line.id);
+  } catch (error) {
+    reportPersistError('bank line match', error);
+  }
+}
+
+export async function persistBarcodeMapping(params: {
+  barcode: string;
+  productId: string;
+  site?: SiteCode;
+  createdBy?: string;
+}) {
+  if (!isDepotLive() || !canPersistId(params.productId)) return;
+  try {
+    const siteId = params.site ? await resolveSiteId(params.site) : null;
+    await db().from("product_barcodes").upsert(
+      {
+        barcode: params.barcode,
+        product_id: params.productId,
+        site_id: siteId,
+        created_by: params.createdBy && isUuid(params.createdBy) ? params.createdBy : null,
+      },
+      { onConflict: "barcode" },
+    );
+  } catch (error) {
+    reportPersistError('barcode mapping', error);
+  }
+}
+
+export async function persistUnmappedBarcode(row: {
+  id: string;
+  code: string;
+  site: SiteCode;
+  scannedAt: string;
+  receipt: string;
+  scannedBy?: string;
+}) {
+  if (!isDepotLive() || !canPersistId(row.id)) return;
+  try {
+    const siteId = await resolveSiteId(row.site);
+    if (!siteId) return;
+    await db().from("unmapped_barcodes").upsert({
+      id: row.id,
+      code: row.code,
+      site_id: siteId,
+      scanned_at: row.scannedAt,
+      scanned_by: row.scannedBy && isUuid(row.scannedBy) ? row.scannedBy : null,
+      grn_id: row.receipt && canPersistId(row.receipt) ? row.receipt : null,
+    });
+  } catch (error) {
+    reportPersistError('unmapped barcode', error);
+  }
+}
+
+export async function resolveUnmappedBarcode(params: {
+  id: string;
+  productId: string;
+}) {
+  if (!isDepotLive() || !canPersistId(params.id) || !canPersistId(params.productId)) return;
+  try {
+    await db()
+      .from("unmapped_barcodes")
+      .update({
+        resolved_at: new Date().toISOString(),
+        resolved_product_id: params.productId,
+      })
+      .eq("id", params.id);
+  } catch (error) {
+    reportPersistError("unmapped barcode resolve", error);
   }
 }
 
@@ -610,7 +755,7 @@ export async function persistExpense(expense: {
       updated_at: new Date().toISOString(),
     });
   } catch (error) {
-    console.warn("[depot-live] expense persist failed", error);
+    reportPersistError('expense', error);
   }
 }
 
@@ -660,7 +805,7 @@ export async function persistDoeClaim(claim: {
       updated_at: new Date().toISOString(),
     });
   } catch (error) {
-    console.warn("[depot-live] DOE claim persist failed", error);
+    reportPersistError('DOE claim', error);
   }
 }
 
@@ -683,7 +828,7 @@ export async function persistDoeReceipt(receipt: {
       created_by: receipt.createdBy && isUuid(receipt.createdBy) ? receipt.createdBy : null,
     });
   } catch (error) {
-    console.warn("[depot-live] DOE receipt persist failed", error);
+    reportPersistError('DOE receipt', error);
   }
 }
 
@@ -720,7 +865,7 @@ export async function persistJournal(entry: {
       });
     }
   } catch (error) {
-    console.warn("[depot-live] journal persist failed", error);
+    reportPersistError('journal', error);
   }
 }
 
@@ -748,7 +893,7 @@ export async function persistStaffInvite(invite: {
       invited_by: invite.invitedBy && isUuid(invite.invitedBy) ? invite.invitedBy : null,
     });
   } catch (error) {
-    console.warn("[depot-live] invite persist failed", error);
+    reportPersistError('invite', error);
   }
 }
 
@@ -778,7 +923,7 @@ export async function persistOutboundMessage(row: {
       error: row.error ?? null,
     });
   } catch (error) {
-    console.warn("[depot-live] outbound persist failed", error);
+    reportPersistError('outbound', error);
   }
 }
 
@@ -805,7 +950,7 @@ export async function persistSupplier(supplier: {
       status: supplier.status,
     });
   } catch (error) {
-    console.warn("[depot-live] supplier persist failed", error);
+    reportPersistError('supplier', error);
   }
 }
 
@@ -849,6 +994,6 @@ export async function persistProduct(product: {
       );
     }
   } catch (error) {
-    console.warn("[depot-live] product persist failed", error);
+    reportPersistError('product', error);
   }
 }

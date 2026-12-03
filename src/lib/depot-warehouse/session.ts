@@ -61,12 +61,18 @@ export function clearDemoSession() {
 }
 
 export async function loadDepotSession(): Promise<DepotSession | null> {
-  const demo = readDemoSession();
-  if (demo) return { ...demo, sessionId: getOrCreateClientSessionId() };
-
   const { data: auth } = await supabase.auth.getSession();
   const user = auth.session?.user;
-  if (!user) return null;
+
+  // Prefer a real Supabase session over a leftover demo session in localStorage.
+  if (!user) {
+    const demo = readDemoSession();
+    if (demo) return { ...demo, sessionId: getOrCreateClientSessionId() };
+    return null;
+  }
+
+  // Live session wins — drop any stale demo override.
+  clearDemoSession();
 
   // Generated types are empty until Lovable regenerates — cast for Phase 1.
   const { data, error } = await (supabase as any)
